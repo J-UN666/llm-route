@@ -8,7 +8,7 @@
   <script defer src="data/campus.js"></script>
   <script defer src="js/map.js"></script>
   <script defer src="js/route-map.js"></script>
-  <script defer src="js/planner.js"></script>
+  <script defer src="js/planner.js?v=latest-departure-5"></script>
 </head>
 <body>
   <header class="topbar">
@@ -47,14 +47,30 @@
             <p id="destination-feedback" class="field-feedback" role="status"></p>
             <ul id="destination-results" class="places" hidden></ul>
           </div>
+          <fieldset class="preference">
+            <legend>规划时间</legend>
+            <div class="segmented">
+              <label><input type="radio" name="time-mode" value="departure" checked>指定出发</label>
+              <label><input type="radio" name="time-mode" value="arrival">最晚出发</label>
+            </div>
+          </fieldset>
           <div class="field">
-            <label for="departure">出发时间 <span class="unemphasized">北京时间</span></label>
+            <label for="departure"><span id="route-time-label">出发时间</span> <span class="unemphasized">北京时间</span></label>
             <div class="date-row">
-              <input id="departure" type="datetime-local" required>
+              <input id="departure" type="datetime-local" aria-describedby="route-time-hint" required>
               <button id="departure-now" class="button secondary" type="button">现在</button>
             </div>
           </div>
-          <div class="field">
+          <p id="route-time-hint" class="field-feedback" hidden>请选择最迟到达的日期和时间，再点击「查询最晚出发」。</p>
+          <fieldset id="arrival-preference" class="preference" hidden>
+            <legend>出行偏好</legend>
+            <div class="segmented">
+              <label><input type="radio" name="preference" value="RECOMMENDED" checked>综合推荐</label>
+              <label><input type="radio" name="preference" value="LESS_WALKING">少步行</label>
+              <label><input type="radio" name="preference" value="FEWER_TRANSFERS">少换乘</label>
+            </div>
+          </fieldset>
+          <div id="exit-gate-field" class="field">
             <label for="exit-gate">出校校门</label>
             <select id="exit-gate" aria-describedby="gate-feedback">
               <option value="">自动选择最快校门</option>

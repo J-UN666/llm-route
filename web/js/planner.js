@@ -306,6 +306,27 @@
     refreshGates();
   });
 
+  let arriveByMode = false;
+  const routeTimes = {departure: byId('departure').value, arrival: ''};
+  document.querySelectorAll('input[name="time-mode"]').forEach(input => input.addEventListener('change', () => {
+    routeTimes[arriveByMode ? 'arrival' : 'departure'] = byId('departure').value;
+    arriveByMode = input.value === 'arrival';
+    byId('departure').value = routeTimes[input.value];
+    byId('route-time-label').textContent = arriveByMode ? '最迟到达时间' : '出发时间';
+    byId('departure-now').hidden = arriveByMode;
+    byId('route-time-hint').hidden = !arriveByMode;
+    byId('arrival-preference').hidden = !arriveByMode;
+    byId('exit-gate-field').hidden = arriveByMode;
+    byId('plan-button').textContent = arriveByMode ? '查询最晚出发' : '查询路线';
+    status('', false, 'form');
+    showJourney('form', null);
+  }));
+
+  function beijingTime(value) {
+    return value ? formatDeparture.format(new Date(value)) : '未提供';
+  }
+
+
   function minutes(seconds) {
     return Number.isFinite(seconds) ? `${Math.ceil(seconds / 60)} 分钟` : '耗时未提供';
   }
@@ -333,7 +354,7 @@
       const button = element('button', 'plan-card');
       button.type = 'button';
       button.setAttribute('aria-pressed', String(index === selected));
-      const title = labels[item.travelMode] || `方案 ${index + 1}`;
+      const title = journey.latestDeparture && index === 0 ? '最晚出发' : labels[item.travelMode] || `方案 ${index + 1}`;
       button.append(element('span', '', `${title} · ${item.gateExitPoint?.name || '校门待定'}`),
         element('strong', '', minutes(item.totalDurationSeconds)));
       if (item.travelMode) {
@@ -345,6 +366,9 @@
         button.append(element('span', '', `步行 ${distance(item.totalWalkingMeters)} · ${transfer}`));
       }
       if (item.costYuan != null) button.append(element('span', '', `约 ${item.costYuan} 元`));
+      if (journey.latestDeparture) {
+        button.append(element('span', '', `出发 ${beijingTime(item.departureTime)} · 预计到达 ${beijingTime(item.arrivalTime)}`));
+      }
       button.addEventListener('click', () => {
         views[mode].selected = index;
         renderJourney();
@@ -397,6 +421,69 @@
   byId('zoom-out').addEventListener('click', () => routeMap.zoom(-0.65));
   byId('fit-map').addEventListener('click', () => routeMap.fit());
 
+  function selectLatestPlans(plans, preference) {
+    const metrics = plan => [-Date.parse(plan.departureTime), plan.totalDurationSeconds,
+      plan.costYuan, plan.totalWalkingMeters, plan.transferCount]
+      .map(value => Number.isFinite(value) ? value : Infinity);
+    const unique = new Map();
+    for (const plan of plans) {
+      const values = metrics(plan);
+      const key = values.join('|');
+      if (!unique.has(key)) unique.set(key, {plan, values});
+    }
+    const candidates = [...unique.values()];
+    const front = candidates.filter(({values}) => !candidates.some(other =>
+      other.values.every((value, index) => value <= values[index])
+      && other.values.some((value, index) => value < values[index])));
+    const order = preference === 'LESS_WALKING' ? [3, 4, 1, 2]
+      : preference === 'FEWER_TRANSFERS' ? [4, 3, 1, 2] : [1, 4, 3, 2];
+    const compare = (a, b, dimensions) => {
+      for (const index of dimensions) {
+        if (a.values[index] < b.values[index]) return -1;
+        if (a.values[index] > b.values[index]) return 1;
+      }
+      return 0;
+    };
+    if (!front.length) return [];
+    const latestFirst = [...front].sort((a, b) => compare(a, b, [0, ...order]));
+    const selected = [latestFirst[0]];
+    front.sort((a, b) => compare(a, b, [...order, 0]));
+    // Require a meaningful difference in at least one displayed route metric.
+    const thresholds = [Infinity, 120, 0.5, 150, 1];
+    for (const candidate of front) {
+      if (selected.length === 3) break;
+      if (selected.every(existing => candidate.values.some((value, index) =>
+        Number.isFinite(value) && Number.isFinite(existing.values[index])
+        && Math.abs(value - existing.values[index]) >= thresholds[index]))) {
+        selected.push(candidate);
+      }
+    }
+    return selected.map(item => item.plan);
+  }
+
+  async function estimateSearchStart({originId, destinationId, preference, arriveBy}) {
+    const minute = 60_000;
+    const deadline = Date.parse(arriveBy);
+    const probeTime = Math.ceil((Date.now() + 1000) / minute) * minute;
+    if (probeTime >= deadline) return null;
+
+    const probe = await request('/api/journeys', {method: 'POST', personal: true, body: {
+      originId, destinationId, preference, departureTime: new Date(probeTime).toISOString()
+    }});
+    const durations = probe.plans.map(plan => plan.totalDurationSeconds)
+      .filter(seconds => Number.isFinite(seconds) && seconds > 0);
+    if (!durations.length) return null;
+
+    // Start up to ten minutes later than the estimate to allow for a faster connection.
+    const estimatedDeparture = deadline - Math.min(...durations) * 1000;
+    const estimate = estimatedDeparture + 10 * minute;
+    const nextMinute = Math.ceil((Date.now() + 1000) / minute) * minute;
+    return {
+      estimatedDeparture,
+      searchFrom: new Date(Math.min(deadline, Math.max(nextMinute, estimate))).toISOString()
+    };
+  }
+
   byId('route-form').addEventListener('submit', async event => {
     event.preventDefault();
     if (formBusy) return;
@@ -407,14 +494,57 @@
       (start ? destination : origin).focus();
       return;
     }
-    const body = {originId: start.id, destinationId: end.id, departureTime: departureTime(),
-      gateId: byId('exit-gate').value || null};
+    const body = {originId: start.id, destinationId: end.id,
+      [arriveByMode ? 'arriveBy' : 'departureTime']: `${byId('departure').value}:00+08:00`,
+      preference: document.querySelector('input[name="preference"]:checked').value};
     formBusy = true;
     byId('form-fields').disabled = true;
-    status('正在查询路线…', false, 'form');
+    status(arriveByMode ? '正在试算多个出发时刻…' : '正在查询路线…', false, 'form');
     showJourney('form', null);
     try {
-      const journey = await queryRoutes(body);
+      if (arriveByMode) {
+        if (Date.parse(body.arriveBy) <= Date.now()) {
+          status('最迟到达时间已过，请选择一个未来的时间。', true, 'form');
+          return;
+        }
+        status('正在估算全程耗时…', false, 'form');
+        let estimate;
+        try {
+          estimate = await estimateSearchStart(body);
+        } catch {
+          // The deadline search can still succeed if the preliminary query fails.
+        }
+        if (estimate) body.searchFrom = estimate.searchFrom;
+        status('正在试算多个出发时刻…', false, 'form');
+        const result = await request('/api/journeys/latest-departure', {method: 'POST', personal: true, body});
+        const candidates = result.samples.flatMap(sample => sample.plans);
+        const plans = selectLatestPlans(candidates, body.preference);
+        const warnings = [...new Set(result.samples.flatMap(sample => sample.warnings))];
+        const latest = result.latestFeasibleDeparture;
+        const summary = latest
+          ? `查到的最晚出发时间为 ${beijingTime(latest)}（北京时间，每 ${result.stepMinutes} 分钟试算）`
+          : estimate && estimate.estimatedDeparture < Date.now()
+            ? `按已查路线估算，约需在 ${beijingTime(estimate.estimatedDeparture)} 前出发（北京时间），可能已错过出发时间`
+            : result.laterSamplesVerified
+              ? '本次试算范围内没有找到预计准时到达的路线'
+              : '部分时刻查询失败，暂无法确认是否有准时路线';
+        const coverage = !result.laterSamplesVerified && (latest || estimate?.estimatedDeparture < Date.now())
+          ? '。部分时刻未能验证'
+          : '';
+        showJourney('form', {plans, warnings, latestDeparture: true});
+        const lastSample = result.samples.at(-1);
+        const range = lastSample
+          ? `。实际试算范围 ${beijingTime(lastSample.departureTime)} 至 ${beijingTime(result.samples[0].departureTime)}（北京时间）`
+          : '';
+        const startNote = estimate ? '' : '。未取得耗时估算，使用默认试算起点';
+        const selection = plans.length
+          ? `。Pareto 从 ${candidates.length} 条准时候选中选出 ${plans.length} 条`
+          : '';
+        status(summary + coverage + range + startNote + selection, false, 'form');
+        return;
+      }
+      const journey = await queryRoutes({originId: start.id, destinationId: end.id,
+        departureTime: departureTime(), gateId: byId('exit-gate').value || null});
       showJourney('form', journey);
       status(journey.status === 'NO_ROUTE' ? journey.warnings?.join('；') || '当前暂无可用路线' : '', false, 'form');
     } catch (error) {

@@ -34,4 +34,13 @@ public class JourneyController {
         return token == null ? journeyService.plan(request)
                 : journeyService.plan(request, personalServices.forRequest(token, httpRequest));
     }
+
+    @PostMapping("/latest-departure")
+    public LatestDepartureResponse latestDeparture(
+            @RequestBody(required = false) LatestDepartureRequest request,
+            @RequestHeader(name = PersonalServices.OWNER_HEADER, required = false) String token,
+            HttpServletRequest httpRequest) {
+        return journeyService.latestDeparture(request,
+                token == null ? null : personalServices.forRequest(token, httpRequest));
+    }
 }

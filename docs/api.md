@@ -136,3 +136,9 @@
 唯一迁移入口为 `backend/src/main/resources/db/migration/`。`conversation` 保存匿名会话条件、确认状态和版本；`conversation_message` 保存有序消息；`journey_query` 保存输入、结果和故障快照。V2 新增的 `conversation_turn` 保存请求指纹、重试标识与关联的答复。
 
 模型和高德在事务外执行。提交时以 `state_version` 条件更新，并在同一短事务内提交状态、消息和路线快照。过时结果丢弃，最新界面只显示已接受版本。会话按 30 天未更新到期。查询接口不再返回到期会话。管理员按 README 的清理步骤定期删除到期会话与关联消息、重试记录及快照。普通行程独立于会话数据库。
+
+### 最晚出发
+
+`POST /api/journeys/latest-departure` 接收 `originId`、`destinationId`、`preference` 和带时区偏移的 `arriveBy`。可选参数为 `bufferMinutes`（默认 0）、`stepMinutes`（默认 5）、`maxSamples`（默认 10）及 `searchFrom`（最晚开始试算的出发时刻，默认截止时间减去缓冲）。
+
+系统从 `searchFrom` 倒序采样，找到第一个预计准时的时刻后，在总预算内最多再查三个更早的采样时刻。`latestFeasibleDeparture` 仅覆盖采样时刻。若更晚的采样存在未验证项，`laterSamplesVerified` 为 false。`samples` 包含每个时刻的准时路线、状态及告警。`providerCalls` 统计本次公交提供方的查询次数，`elapsedMillis` 是后端服务耗时。
