@@ -43,9 +43,13 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
@@ -89,6 +93,14 @@ public class JourneyService {
     private final TransitProvider transitProvider;
     private final Clock clock;
 
+    /**
+     * 候选整理策略：{@code LEGACY} 为原字典序，{@code PARETO} 为多准则前沿。
+     * 默认保持 {@code LEGACY}，避免改变既有接口行为；用
+     * {@code JOURNEY_RANKING_MODE=PARETO} 或 {@code journey.ranking.mode=PARETO} 切换。
+     */
+    @Value("${journey.ranking.mode:LEGACY}")
+    private String rankingMode = "LEGACY";
+
     /** Spring 使用的构造器。 */
     @Autowired
     public JourneyService(PlaceService placeService,
@@ -129,7 +141,7 @@ public class JourneyService {
         String requestId = JourneyIds.requestId();
         try {
             requireAmapCredentials(credentials, requestId);
-            JourneyResponse response = plan(request, requestId, credentials, originKind);
+            JourneyResponse response = plan(request, requestId, credentials, originKind, null, null);
             log.info("journey requestId={} status={} provider={}", requestId, response.status(), response.provider());
             return response;
         } catch (JourneyApiException ex) {
@@ -150,8 +162,8 @@ public class JourneyService {
                 destination, PlaceKind.CITY, requestId);
         TransitPreference preference = TransitPreference.RECOMMENDED;
         return new JourneyPair(
-                planRoute(campusOriginId, campus, departure, preference, credentials, requestId, queriedAt),
-                planRoute(cityOriginId, city, departure, preference, credentials, requestId, queriedAt));
+                planRoute(campusOriginId, campus, departure, preference, credentials, requestId, queriedAt, null, null),
+                planRoute(cityOriginId, city, departure, preference, credentials, requestId, queriedAt, null, null));
     }
 
     JourneyModes.Reply planModes(JourneyModes.Request request, Credentials credentials, AmapRoadProvider roadProvider) {
@@ -304,7 +316,84 @@ public class JourneyService {
         }
     }
 
-    private JourneyResponse plan(JourneyRequest request, String requestId, Credentials credentials, PlaceKind originKind) {
+    public LatestDepartureResponse latestDeparture(LatestDepartureRequest request, Credentials credentials) {
+        String requestId = JourneyIds.requestId();
+        long started = System.nanoTime();
+        if (request == null || request.arriveBy() == null || request.arriveBy().isBlank()) {
+            throw new JourneyApiException(HttpStatus.BAD_REQUEST, "INVALID_PARAMETER",
+                    "arriveBy is required", false, requestId);
+        }
+        if (credentials != null && credentials.amapKey() == null) {
+            throw new JourneyApiException(HttpStatus.UNPROCESSABLE_ENTITY, "PERSONAL_AMAP_REQUIRED",
+                    "A personal Amap key is required", false, requestId);
+        }
+        OffsetDateTime arriveBy = parseDeparture(request.arriveBy(), requestId);
+        int buffer = request.bufferMinutes() == null ? 0 : request.bufferMinutes();
+        int step = request.stepMinutes() == null ? 5 : request.stepMinutes();
+        int limit = request.maxSamples() == null ? 10 : request.maxSamples();
+        if (buffer < 0 || buffer > 1440 || step < 1 || step > 60 || limit < 1 || limit > 10) {
+            throw new JourneyApiException(HttpStatus.BAD_REQUEST, "INVALID_PARAMETER",
+                    "Expected bufferMinutes 0–1440, stepMinutes 1–60 and maxSamples 1–10",
+                    false, requestId);
+        }
+        OffsetDateTime cutoff = arriveBy.minusMinutes(buffer);
+        OffsetDateTime start = request.searchFrom() == null ? cutoff : parseDeparture(request.searchFrom(), requestId);
+        OffsetDateTime earliest = now();
+        if (start.isAfter(cutoff)) {
+            start = cutoff;
+        }
+        if (start.isBefore(earliest)) {
+            throw new JourneyApiException(HttpStatus.BAD_REQUEST, "INVALID_PARAMETER",
+                    "Search start must leave time for a future departure", false, requestId);
+        }
+        List<LatestDepartureResponse.Sample> samples = new ArrayList<>();
+        OffsetDateTime latest = null;
+        int followingSamples = 0;
+        int providerCalls = 0;
+        try (ExecutorService executor = Executors.newFixedThreadPool(3)) {
+            for (int i = 0; i < limit && followingSamples < 3; i++) {
+                OffsetDateTime departure = start.minusMinutes((long) i * step);
+                if (departure.isBefore(earliest)) {
+                    break;
+                }
+                if (latest != null) {
+                    followingSamples++;
+                }
+                int[] calls = {0};
+                JourneyRequest forward = new JourneyRequest(request.originId(), request.destinationId(),
+                        departure.toString(), request.preference());
+                try {
+                    JourneyResponse response = plan(forward, requestId, credentials, PlaceKind.CAMPUS, cutoff, executor, calls);
+                    boolean feasible = !response.plans().isEmpty();
+                    boolean partial = !response.warnings().isEmpty() && !feasible;
+                    if (feasible && latest == null) {
+                        latest = departure;
+                    }
+                    samples.add(new LatestDepartureResponse.Sample(departure,
+                            feasible ? "FEASIBLE" : partial ? "UNVERIFIED" : "NO_ON_TIME_ROUTE",
+                            response.plans(), response.warnings()));
+                } catch (JourneyApiException ex) {
+                    if (calls[0] == 0 || ex.status() != HttpStatus.BAD_GATEWAY
+                            && ex.status() != HttpStatus.GATEWAY_TIMEOUT) {
+                        throw ex;
+                    }
+                    samples.add(new LatestDepartureResponse.Sample(departure, "UNVERIFIED",
+                            List.of(), List.of(ex.getMessage())));
+                }
+                providerCalls += calls[0];
+            }
+        }
+        OffsetDateTime selected = latest;
+        boolean laterSamplesVerified = samples.stream()
+                .noneMatch(sample -> "UNVERIFIED".equals(sample.status())
+                        && (selected == null || sample.departureTime().isAfter(selected)));
+        return new LatestDepartureResponse(requestId, arriveBy, buffer, step, limit, start, latest,
+                laterSamplesVerified, samples.size() == limit, providerCalls,
+                Duration.ofNanos(System.nanoTime() - started).toMillis(), List.copyOf(samples));
+    }
+
+    private JourneyResponse plan(JourneyRequest request, String requestId, Credentials credentials,
+                                 PlaceKind originKind, OffsetDateTime cutoff, ExecutorService executor, int... calls) {
         OffsetDateTime queriedAt = now();
         if (request == null) {
             throw new JourneyApiException(HttpStatus.BAD_REQUEST, "INVALID_PARAMETER",
@@ -318,7 +407,7 @@ public class JourneyService {
         PlaceCandidate origin = loadPlace(originId, "起点", requestId, credentials);
         PlaceCandidate destination = loadPlace(destinationId, "终点", requestId, credentials);
         RoutePlaces places = validatePlaces(origin, destination, originKind, requestId);
-        return planRoute(originId, places, departure, preference, credentials, requestId, queriedAt);
+        return planRoute(originId, places, departure, preference, credentials, requestId, queriedAt, cutoff, executor, calls);
     }
 
     private RoutePlaces validatePlaces(PlaceCandidate origin, PlaceCandidate destination, PlaceKind originKind,
@@ -352,7 +441,7 @@ public class JourneyService {
 
     private JourneyResponse planRoute(String originId, RoutePlaces places, OffsetDateTime departure,
                                       TransitPreference preference, Credentials credentials, String requestId,
-                                      OffsetDateTime queriedAt) {
+                                      OffsetDateTime queriedAt, OffsetDateTime cutoff, ExecutorService executor, int... calls) {
         PlaceCandidate origin = places.origin();
         PlaceCandidate destination = places.destination();
         TransitPoint destinationPoint = places.destinationPoint();
@@ -362,7 +451,7 @@ public class JourneyService {
         }
 
         CampusConnectorService.Resolution resolution = resolveConnectors(originId, departure, requestId);
-        if (resolution.available().isEmpty()) {
+        if (resolution.available().isEmpty() && cutoff == null) {
             throw new JourneyApiException(HttpStatus.UNPROCESSABLE_ENTITY,
                     "CAMPUS_CONNECTOR_UNAVAILABLE",
                     "起点“" + origin.name() + "”当前时刻没有可用校园接驳："
@@ -376,15 +465,27 @@ public class JourneyService {
         boolean anySearchCompleted = false;
         String providerName = null;
 
+        List<TransitSearchRequest> transitRequests = new ArrayList<>();
         for (CampusConnector connector : resolution.available()) {
             validateConnector(connector, requestId);
             OffsetDateTime cityDeparture = departure.plusSeconds(connector.durationSeconds());
             TransitPoint gateExit = toTransitPoint(connector.gateExitPoint(),
                     "接驳“" + connector.id() + "”的出校点", requestId);
 
+            transitRequests.add(new TransitSearchRequest(gateExit, destinationPoint, cityDeparture, preference));
+        }
+        List<CompletableFuture<TransitSearchResult>> pending = executor == null ? List.of()
+                : transitRequests.stream().map(query -> CompletableFuture.supplyAsync(
+                        () -> searchTransit(query, credentials), executor)).toList();
+        if (calls.length > 0) {
+            calls[0] = transitRequests.size();
+        }
+        boolean unknownArrival = false;
+        for (int i = 0; i < transitRequests.size(); i++) {
+            CampusConnector connector = resolution.available().get(i);
             TransitSearchResult result;
             try {
-                result = searchTransit(gateExit, destinationPoint, cityDeparture, preference, credentials);
+                result = executor == null ? searchTransit(transitRequests.get(i), credentials) : pending.get(i).join();
             } catch (RuntimeException ex) {
                 log.warn("城市段查询异常 requestId={} connector={} gate={} type={}",
                         requestId, connector.id(), connector.gateId(), ex.getClass().getSimpleName());
@@ -410,13 +511,17 @@ public class JourneyService {
                 continue;
             }
             for (TransitPlan transitPlan : result.plans()) {
-                candidates.add(buildPlan(origin, destination, connector, result, transitPlan,
-                        departure, queriedAt, campusDataVersion));
+                JourneyPlan candidate = buildPlan(origin, destination, connector, result, transitPlan,
+                        departure, queriedAt, campusDataVersion);
+                if (cutoff == null || candidate.arrivalTime() != null && !candidate.arrivalTime().isAfter(cutoff)) {
+                    candidates.add(candidate);
+                }
+                unknownArrival |= candidate.arrivalTime() == null;
             }
         }
 
         if (!candidates.isEmpty()) {
-            List<JourneyPlan> plans = JourneyPlanRanking.arrange(candidates, preference);
+            List<JourneyPlan> plans = arrangePlans(candidates, preference);
             List<String> warnings = successWarnings(failures);
             addTrialGateWarnings(warnings, resolution.available(), plans);
             return new JourneyResponse(requestId, JourneyStatus.SUCCEEDED, plans, queriedAt,
@@ -425,8 +530,26 @@ public class JourneyService {
         if (!anySearchCompleted && !failures.isEmpty()) {
             throw mapAllFailures(failures, requestId, credentials != null);
         }
+        List<String> warnings = successWarnings(failures);
+        if (cutoff != null && unknownArrival) {
+            warnings.add("部分候选缺少预计到达时间，无法验证是否准时。");
+        }
         return new JourneyResponse(requestId, JourneyStatus.NO_ROUTE, List.of(), queriedAt,
-                campusDataVersion, providerName, successWarnings(failures));
+                campusDataVersion, providerName, warnings);
+    }
+
+    private TransitSearchResult searchTransit(TransitSearchRequest query, Credentials credentials) {
+        return credentials == null
+                ? transitProvider.search(query.originPoint(), query.destinationPoint(), query.departureTime(), query.preference())
+                : transitProvider.searchWithKey(query, credentials.amapKey());
+    }
+
+    /** 按配置选择候选整理策略；默认字典序，{@code PARETO} 时走多准则前沿。 */
+    private List<JourneyPlan> arrangePlans(List<JourneyPlan> candidates, TransitPreference preference) {
+        if ("PARETO".equalsIgnoreCase(rankingMode)) {
+            return JourneyPlanPareto.arrange(candidates, preference);
+        }
+        return JourneyPlanRanking.arrange(candidates, preference);
     }
 
     private JourneyResponse planCityRoute(PlaceCandidate origin, PlaceCandidate destination, TransitPoint originPoint,
