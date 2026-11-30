@@ -34,18 +34,15 @@
 
     <text v-if="errorText" class="pp-error-text">{{ errorText }}</text>
 
-    <!-- 已选候选：显示确认后的稳定 ID 与核实信息 -->
+    <!-- 已选地点 -->
     <view v-if="selected" class="pp-selected-box">
       <view class="pp-selected-title-row">
         <text class="pp-selected-name">{{ selected.name }}</text>
         <text class="pp-selected-kind">{{ kindLabel(selected) }}</text>
       </view>
       <text class="pp-selected-meta">{{ categoryLabel(selected.category) }}</text>
-      <text class="pp-selected-meta">
-        {{ verificationLabel(selected.verificationStatus) }}
-      </text>
       <text v-if="!selected.routingReady" class="pp-selected-warn">
-        该地点待核实，不能提交：{{ selected.unavailableReason || '缺少可用性核实信息' }}
+        {{ selected.unavailableReason || '该地点暂不可用于算路。' }}
       </text>
     </view>
 
@@ -94,19 +91,14 @@
                 同名 {{ duplicateIndex(index) }}/{{ duplicateCount(item.name) }}
               </text>
               <text class="pp-candidate-kind">{{ kindLabel(item) }}</text>
-              <text class="pp-candidate-status" :class="item.routingReady ? 'pp-ok' : 'pp-warn'">
-                {{ item.routingReady ? '可用' : '待核实' }}
-              </text>
             </view>
-            <text class="pp-candidate-meta">
-              {{ categoryLabel(item.category) }} · {{ verificationLabel(item.verificationStatus) }}
-            </text>
+            <text class="pp-candidate-meta">{{ categoryLabel(item.category) }}</text>
             <text v-if="item.address" class="pp-candidate-meta">{{ item.address }}</text>
             <text class="pp-candidate-meta">
               {{ positionBrief(item) }}
             </text>
             <text v-if="!item.routingReady" class="pp-candidate-reason">
-              不可用：{{ item.unavailableReason || '缺少经核实的入口与可走路段' }}
+              {{ item.unavailableReason || '暂不可用于算路。' }}
             </text>
           </view>
           <view class="pp-candidate-action">
@@ -145,10 +137,6 @@
             <text class="pp-v">{{ kindLabel(confirming) }} · {{ categoryLabel(confirming.category) }}</text>
           </view>
           <view class="pp-row">
-            <text class="pp-k">核实状态</text>
-            <text class="pp-v">{{ verificationLabel(confirming.verificationStatus) }}</text>
-          </view>
-          <view class="pp-row">
             <text class="pp-k">显示位置</text>
             <text class="pp-v">{{ positionBrief(confirming) }}</text>
           </view>
@@ -158,17 +146,13 @@
           </view>
 
           <view v-if="duplicateCount(confirming.name) > 1" class="pp-dup-notice">
-            <text>同名候选共 {{ duplicateCount(confirming.name) }} 个，请核对编号与位置，避免选错对象。</text>
+            <text>有 {{ duplicateCount(confirming.name) }} 个同名地点，请核对编号和位置。</text>
           </view>
 
           <view v-if="!confirming.routingReady" class="pp-block-box">
-            <text class="pp-block-title">不能作为已可用地点提交</text>
             <text class="pp-block-text">
-              {{ confirming.unavailableReason || '该地点缺少经核实的入口与可走路段，暂不可算路。' }}
+              {{ confirming.unavailableReason || '该地点暂不可用于算路。' }}
             </text>
-          </view>
-          <view v-else class="pp-confirm-hint">
-            <text>修改搜索文字后，需要重新选择地点。</text>
           </view>
         </view>
         <view class="pp-sheet-actions">
@@ -531,22 +515,8 @@ const KIND_LABELS: Record<string, string> = {
   CITY: '城市目的地'
 };
 
-const VERIFICATION_LABELS: Record<string, string> = {
-  APPLICATION_VERIFIED: '应用已核实',
-  DISPLAY_POSITION_VERIFIED: '展示位置已核实',
-  AMAP_POI_ENTRANCE: '高德入口',
-  AMAP_POI_LOCATION: '高德地点标注点',
-  SOURCE_VERIFIED: '来源已核实',
-  UNVERIFIED: '来源未核验',
-  PARTIALLY_VERIFIED: '部分核实'
-};
-
 function kindLabel(place: PlaceCandidate): string {
   return KIND_LABELS[place.kind] || place.kind;
-}
-
-function verificationLabel(status: string): string {
-  return VERIFICATION_LABELS[status] || status || '未提供';
 }
 
 function coordinateText(position: GeoPosition | null): string {
@@ -904,23 +874,6 @@ function routingPositionBrief(place: PlaceCandidate): string {
   line-height: 1.5;
 }
 
-.pp-candidate-status {
-  font-size: 18rpx;
-  border-radius: 6rpx;
-  padding: 1rpx 8rpx;
-  line-height: 1.5;
-}
-
-.pp-ok {
-  color: #157347;
-  background: #e2f5ea;
-}
-
-.pp-warn {
-  color: #b45309;
-  background: #fdf2e0;
-}
-
 .pp-candidate-meta {
   display: block;
   margin-top: 6rpx;
@@ -1055,27 +1008,11 @@ function routingPositionBrief(place: PlaceCandidate): string {
   border: 1rpx solid #f6d5d5;
 }
 
-.pp-block-title {
-  display: block;
-  font-size: 23rpx;
-  font-weight: 600;
-  color: #c0392b;
-  line-height: 1.5;
-}
-
 .pp-block-text {
   display: block;
-  margin-top: 6rpx;
   font-size: 21rpx;
   color: #8a4a42;
   line-height: 1.65;
-}
-
-.pp-confirm-hint {
-  margin-top: 16rpx;
-  font-size: 21rpx;
-  color: #7c8a9c;
-  line-height: 1.6;
 }
 
 .pp-sheet-actions {

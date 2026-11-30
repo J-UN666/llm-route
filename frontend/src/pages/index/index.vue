@@ -23,7 +23,7 @@
 
     <view class="content">
       <view v-if="DEMO_MODE || journeyState.response?.provider === 'DEMO'" class="notice">
-        <text class="notice-text">离线演示 · 示例路线，仅供体验</text>
+        <text class="notice-text">离线示例路线</text>
       </view>
       <view class="notice">
         <text class="notice-ico">ⓘ</text>
@@ -255,7 +255,6 @@
         </view>
       </view>
 
-      <text class="foot-note">预计时间仅供参考，请留意实际运营情况。</text>
     </view>
   </view>
 </template>
@@ -1303,17 +1302,6 @@ onBeforeUnmount(() => {
 
 .retry-btn::after {
   border: none;
-}
-
-/* ---------- 页脚 ---------- */
-.foot-note {
-  display: block;
-  padding: 6rpx 20rpx;
-  text-align: center;
-  font-size: 19rpx;
-  color: #a8b4c2;
-  line-height: 1.7;
-  word-break: break-all;
 }
 
 .assistant-entry {

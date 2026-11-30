@@ -72,7 +72,7 @@
         redirect: 'error', body: body === undefined ? undefined : JSON.stringify(body)});
     } catch (error) {
       if (error.name === 'AbortError') throw error;
-      throw new ApiError('连不上交大智行服务，请确认演示已启动', {retryable: true});
+      throw new ApiError('无法连接交大智行服务，请重试', {retryable: true});
     }
     if (response.status === 204) return null;
     const payload = await response.json().catch(() => null);
@@ -591,7 +591,7 @@
       preference: document.querySelector('input[name="preference"]:checked').value};
     formBusy = true;
     byId('form-fields').disabled = true;
-    status(arriveByMode ? '正在试算多个出发时刻…' : '正在查询路线…', false, 'form');
+    status(arriveByMode ? '正在查询最晚出发时间…' : '正在查询路线…', false, 'form');
     showJourney('form', null);
     try {
       if (arriveByMode) {
@@ -607,32 +607,28 @@
           // The deadline search can still succeed if the preliminary query fails.
         }
         if (estimate) body.searchFrom = estimate.searchFrom;
-        status('正在试算多个出发时刻…', false, 'form');
+        status('正在查询最晚出发时间…', false, 'form');
         const result = await request('/api/journeys/latest-departure', {method: 'POST', personal: true, body});
         const candidates = result.samples.flatMap(sample => sample.plans);
         const plans = selectLatestPlans(candidates, body.preference);
         const warnings = [...new Set(result.samples.flatMap(sample => sample.warnings))];
         const latest = result.latestFeasibleDeparture;
         const summary = latest
-          ? `查到的最晚出发时间为 ${beijingTime(latest)}（北京时间，每 ${result.stepMinutes} 分钟试算）`
+          ? `最晚出发 ${beijingTime(latest)}（北京时间）`
           : estimate && estimate.estimatedDeparture < Date.now()
-            ? `按已查路线估算，约需在 ${beijingTime(estimate.estimatedDeparture)} 前出发（北京时间），可能已错过出发时间`
+            ? `预计需在 ${beijingTime(estimate.estimatedDeparture)} 前出发（北京时间）`
             : result.laterSamplesVerified
-              ? '本次试算范围内没有找到预计准时到达的路线'
-              : '部分时刻查询失败，暂无法确认是否有准时路线';
+              ? '查询时段内暂无准时路线'
+              : '部分时刻查询失败，暂无法确认准时路线';
         const coverage = !result.laterSamplesVerified && (latest || estimate?.estimatedDeparture < Date.now())
-          ? '。部分时刻未能验证'
+          ? '。部分时刻查询结果不完整'
           : '';
         showJourney('form', {plans, warnings, latestDeparture: true});
         const lastSample = result.samples.at(-1);
         const range = lastSample
-          ? `。实际试算范围 ${beijingTime(lastSample.departureTime)} 至 ${beijingTime(result.samples[0].departureTime)}（北京时间）`
+          ? `。查询时段 ${beijingTime(lastSample.departureTime)} 至 ${beijingTime(result.samples[0].departureTime)}，间隔 ${result.stepMinutes} 分钟`
           : '';
-        const startNote = estimate ? '' : '。未取得耗时估算，使用默认试算起点';
-        const selection = plans.length
-          ? `。Pareto 从 ${candidates.length} 条准时候选中选出 ${plans.length} 条`
-          : '';
-        status(summary + coverage + range + startNote + selection, false, 'form');
+        status(summary + coverage + range, false, 'form');
         return;
       }
       const journey = await queryRoutes({originId: start.id, destinationId: end.id,
@@ -709,9 +705,9 @@
       const reply = await request(`/api/decision-making/${action}`, {method: 'POST', personal: true, body});
       showMeeting('meeting', reply, goal);
       const message = ({
-        BEST_EFFORT: '本次没有查到耗时差在 10 分钟内的地点，已显示耗时差最小的一处。',
-        NO_CANDIDATES: '候选地铁站周边暂未查到可算路的此类会合地点。',
-        NO_ROUTES: '候选地点中暂无双方都可达的地铁与步行路线。',
+        BEST_EFFORT: '耗时差超过 10 分钟，已显示最接近的一处。',
+        NO_CANDIDATES: '附近未找到此类会合地点。',
+        NO_ROUTES: '未找到双方都可达的地铁与步行路线。',
         NO_ROUTE: '这个时段暂无可用的地铁与步行路线。',
         PARTIAL: '这个时段仅查到一方的路线。'
       })[reply.status];

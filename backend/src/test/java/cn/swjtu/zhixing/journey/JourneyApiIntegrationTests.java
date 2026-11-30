@@ -600,7 +600,22 @@ class JourneyApiIntegrationTests {
         JsonNode best = result.path("plans").get(0);
         assertThat(best.path("gateId").asText()).isEqualTo("campus_gate_west");
         assertThat(best.path("segments").get(0).path("toPoint")).isEqualTo(best.path("gateExitPoint"));
-        assertThat(result.path("warnings").toString()).contains("西门", "实际通行以现场为准");
+        assertThat(result.has("warnings")).isFalse();
+    }
+
+    @Test
+    void restoredResultsKeepQueryFailuresAndDropLegacyGateNotices() throws Exception {
+        String snapshot = """
+                {"warnings":[
+                  "西门、西南门按项目试用规则视为开放，实际通行以现场为准。",
+                  "西门的城市段查询失败（PROVIDER_ERROR）",
+                  "西南门的历史地图数据曾标记门锁，现场锁闭时请改走其他校门。"
+                ]}
+                """;
+        assertThat(objectMapper.readValue(snapshot, JourneyResponse.class).warnings())
+                .containsExactly("西门的城市段查询失败（PROVIDER_ERROR）");
+        assertThat(objectMapper.readValue(snapshot, MeetingRestaurantService.Reply.class).warnings())
+                .containsExactly("西门的城市段查询失败（PROVIDER_ERROR）");
     }
 
     @Test

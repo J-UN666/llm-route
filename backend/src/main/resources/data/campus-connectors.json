@@ -1,6 +1,6 @@
 {
   "dataVersion": "2026-11-20.1",
-  "description": "图书馆、天佑斋1号楼按 OSM WGS84 人行路网接入六座校门，耗时按 1.33 m/s 估算。东门保留团队确认；其余校门按项目试用假设纳入，实际通行与开放时段以现场为准。",
+  "description": "图书馆和天佑斋1号楼至六座校门的步行接驳，耗时按 1.33 m/s 估算。",
   "connectors": [
     {
       "id": "connector_library_east_gate",
@@ -54,7 +54,7 @@
         "evidence": [
           "S04 OSM 东门出校方向门节点（barrier=gate），位于校园边界外侧出校车道上",
           "W1-04 应用地点已把 campus_gate_east 的 routingPosition 定为该点",
-          "2026-11-15 用户确认该东门方向可步行通过，作为演示城市段衔接点。"
+          "2026-11-15 团队确认东门出校方向可步行。"
         ]
       },
       "segments": [
@@ -69,7 +69,7 @@
           "highway": "pedestrian",
           "roadName": null,
           "passabilityStatus": "OPEN",
-          "passabilityNote": "演示规则：校内人行道默认开放（2026-11-15 团队确认）；OSM 来源属性保留：highway=pedestrian、walk_permission=unspecified、access=None。距离与耗时为地图估算。",
+          "passabilityNote": "校内步行段（团队确认）；OSM：highway=pedestrian、walk_permission=unspecified、access=None。距离与耗时为地图估算。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -103,7 +103,7 @@
           "highway": "pedestrian",
           "roadName": null,
           "passabilityStatus": "OPEN",
-          "passabilityNote": "演示规则：校内人行道默认开放（2026-11-15 团队确认）；OSM 来源属性保留：highway=pedestrian、walk_permission=unspecified、access=None。距离与耗时为地图估算。",
+          "passabilityNote": "校内步行段（团队确认）；OSM：highway=pedestrian、walk_permission=unspecified、access=None。距离与耗时为地图估算。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -145,7 +145,7 @@
           "highway": "cycleway",
           "roadName": null,
           "passabilityStatus": "OPEN",
-          "passabilityNote": "演示规则：校内人行道默认开放（2026-11-15 团队确认）；OSM 来源属性保留：highway=cycleway、walk_permission=unspecified、access=None。距离与耗时为地图估算。",
+          "passabilityNote": "校内步行段（团队确认）；OSM：highway=cycleway、walk_permission=unspecified、access=None。距离与耗时为地图估算。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -207,7 +207,7 @@
           "highway": "residential",
           "roadName": null,
           "passabilityStatus": "OPEN",
-          "passabilityNote": "演示规则：校内人行道默认开放（2026-11-15 团队确认）；OSM 来源属性保留：highway=residential、walk_permission=conditional、access=permit。距离与耗时为地图估算。",
+          "passabilityNote": "校内步行段（团队确认）；OSM：highway=residential、walk_permission=conditional、access=permit。距离与耗时为地图估算。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -249,7 +249,7 @@
           "highway": "residential",
           "roadName": "知行路",
           "passabilityStatus": "OPEN",
-          "passabilityNote": "演示规则：校内人行道默认开放（2026-11-15 团队确认）；OSM 来源属性保留：highway=residential、walk_permission=conditional、access=permit。距离与耗时为地图估算。",
+          "passabilityNote": "校内步行段（团队确认）；OSM：highway=residential、walk_permission=conditional、access=permit。距离与耗时为地图估算。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -287,7 +287,7 @@
           "highway": "residential",
           "roadName": null,
           "passabilityStatus": "OPEN",
-          "passabilityNote": "用户确认东门可步行通过（2026-11-15 团队确认）；OSM 来源属性保留：highway=residential、walk_permission=conditional、access=permit。距离与耗时为地图估算。",
+          "passabilityNote": "东门出校方向（团队确认）；OSM：highway=residential、walk_permission=conditional、access=permit。距离与耗时为地图估算。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -333,28 +333,28 @@
       ],
       "walkMeters": 879.07,
       "durationSeconds": 664,
-      "durationBasis": "按 1.33 m/s（约 4.8 km/h）平地步行速度估算；每段 durationSeconds=ceil(段长度/1.33)，总秒数=各段之和；未计入楼梯、坡道、闸机等待、校门排队与现场绕行，现场实测前为估算值。",
+      "durationBasis": "每段按 1.33 m/s 估算，秒数向上取整，总耗时为各段之和。",
       "verificationStatus": "APPLICATION_VERIFIED",
       "verifiedAt": "2026-11-15",
-      "verificationMethod": "团队确认通行＋地图路网估算。2026-11-15 用户确认东门可步行通过，指定人行道默认开放。2026-11-19 用户确认已启用接驳按无门禁时段处理；起点为楼外接入点，距离与耗时为地图估算。",
+      "verificationMethod": "团队确认楼外接入点和东门步行通行，距离和耗时按地图路网估算。",
       "verificationBasis": [
         "S04 OSM WGS84：图书馆楼外接入点 osm_node_5167087319，经步行区、校园道路与知行路连接东门。",
-        "S01/S02 总平面图对照建筑与周边路径；演示起点使用楼外路网点，不要求精确门位。",
+        "S01/S02 总平面图用于对照建筑与楼外路径。",
         "东门出校点与 W1-04 campus_gate_east 对齐：osm_node_13469658219。",
         "AMAP_WALKING_2026_11_19：对转换后的楼外接入点和东门出校点复查，返回 894 米、715 秒，终点接近传入出校点。",
-        "TEAM_CONFIRMATION_2026_11_15：用户在项目会话中明确确认“可步行”，适用于东门出校方向。",
-        "DEMO_WALKWAY_DEFAULT_OPEN：用户指定演示人行道默认开放，楼外接入点即可，不要求精确门位。",
-        "PROJECT_GATE_HOURS_UNRESTRICTED_2026_11_19：用户指定已启用的东门接驳不设门禁时段，作为本版项目规则。"
+        "TEAM_CONFIRMATION_2026_11_15：东门出校方向可步行。",
+        "DEMO_WALKWAY_DEFAULT_OPEN：校园段从楼外人行路网接入。",
+        "PROJECT_GATE_HOURS_UNRESTRICTED_2026_11_19：东门接驳的算路时段不限。"
       ],
       "missingEvidence": [],
       "accessRules": {
         "direction": "OUTBOUND",
         "pedestrianAccess": "PERMITTED",
-        "pedestrianAccessBasis": "2026-11-15 团队确认东门可步行通过，演示沿现有东门出校点衔接城市段；OSM 出校方向及几何保留，来源机动车道标签不作为团队确认的人行禁行依据。",
-        "gateOpenHours": "项目按全天可通行处理",
+        "pedestrianAccessBasis": "2026-11-15 团队确认东门出校方向可步行。",
+        "gateOpenHours": "算路时段不限",
         "gateOpenHoursStatus": "PROJECT_ASSUMED_UNRESTRICTED",
         "timeRestrictions": [],
-        "timeRestrictionBasis": "2026-11-19 用户指定已启用的东门接驳不设门禁时段，作为项目算路规则。"
+        "timeRestrictionBasis": "PROJECT_GATE_HOURS_UNRESTRICTED_2026_11_19：算路时段不限。"
       },
       "sourceRefs": [
         "S01",
@@ -420,7 +420,7 @@
         "evidence": [
           "S04 OSM 东门出校方向门节点（barrier=gate），位于校园边界外侧出校车道上",
           "W1-04 应用地点已把 campus_gate_east 的 routingPosition 定为该点",
-          "2026-11-15 用户确认该东门方向可步行通过，作为演示城市段衔接点。"
+          "2026-11-15 团队确认东门出校方向可步行。"
         ]
       },
       "segments": [
@@ -435,7 +435,7 @@
           "highway": "footway",
           "roadName": null,
           "passabilityStatus": "OPEN",
-          "passabilityNote": "演示规则：校内人行道默认开放（2026-11-15 团队确认）；OSM 来源属性保留：highway=footway、walk_permission=unspecified、access=None。距离与耗时为地图估算。",
+          "passabilityNote": "校内步行段（团队确认）；OSM：highway=footway、walk_permission=unspecified、access=None。距离与耗时为地图估算。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -477,7 +477,7 @@
           "highway": "footway",
           "roadName": null,
           "passabilityStatus": "OPEN",
-          "passabilityNote": "演示规则：校内人行道默认开放（2026-11-15 团队确认）；OSM 来源属性保留：highway=footway、walk_permission=unspecified、access=None。距离与耗时为地图估算。",
+          "passabilityNote": "校内步行段（团队确认）；OSM：highway=footway、walk_permission=unspecified、access=None。距离与耗时为地图估算。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -515,7 +515,7 @@
           "highway": "footway",
           "roadName": null,
           "passabilityStatus": "OPEN",
-          "passabilityNote": "演示规则：校内人行道默认开放（2026-11-15 团队确认）；OSM 来源属性保留：highway=footway、walk_permission=unspecified、access=None。距离与耗时为地图估算。",
+          "passabilityNote": "校内步行段（团队确认）；OSM：highway=footway、walk_permission=unspecified、access=None。距离与耗时为地图估算。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -549,7 +549,7 @@
           "highway": "living_street",
           "roadName": null,
           "passabilityStatus": "OPEN",
-          "passabilityNote": "演示规则：校内人行道默认开放（2026-11-15 团队确认）；OSM 来源属性保留：highway=living_street、walk_permission=unspecified、access=None。距离与耗时为地图估算。",
+          "passabilityNote": "校内步行段（团队确认）；OSM：highway=living_street、walk_permission=unspecified、access=None。距离与耗时为地图估算。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -591,7 +591,7 @@
           "highway": "cycleway",
           "roadName": null,
           "passabilityStatus": "OPEN",
-          "passabilityNote": "演示规则：校内人行道默认开放（2026-11-15 团队确认）；OSM 来源属性保留：highway=cycleway、walk_permission=unspecified、access=None。距离与耗时为地图估算。",
+          "passabilityNote": "校内步行段（团队确认）；OSM：highway=cycleway、walk_permission=unspecified、access=None。距离与耗时为地图估算。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -629,7 +629,7 @@
           "highway": "cycleway",
           "roadName": "玻璃桥/蓝桥",
           "passabilityStatus": "OPEN",
-          "passabilityNote": "演示规则：校内人行道默认开放（2026-11-15 团队确认）；OSM 来源属性保留：highway=cycleway、walk_permission=unspecified、access=None。距离与耗时为地图估算。",
+          "passabilityNote": "校内步行段（团队确认）；OSM：highway=cycleway、walk_permission=unspecified、access=None。距离与耗时为地图估算。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -663,7 +663,7 @@
           "highway": "cycleway",
           "roadName": null,
           "passabilityStatus": "OPEN",
-          "passabilityNote": "演示规则：校内人行道默认开放（2026-11-15 团队确认）；OSM 来源属性保留：highway=cycleway、walk_permission=unspecified、access=None。距离与耗时为地图估算。",
+          "passabilityNote": "校内步行段（团队确认）；OSM：highway=cycleway、walk_permission=unspecified、access=None。距离与耗时为地图估算。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -701,7 +701,7 @@
           "highway": "living_street",
           "roadName": null,
           "passabilityStatus": "OPEN",
-          "passabilityNote": "演示规则：校内人行道默认开放（2026-11-15 团队确认）；OSM 来源属性保留：highway=living_street、walk_permission=unspecified、access=None。距离与耗时为地图估算。",
+          "passabilityNote": "校内步行段（团队确认）；OSM：highway=living_street、walk_permission=unspecified、access=None。距离与耗时为地图估算。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -755,7 +755,7 @@
           "highway": "cycleway",
           "roadName": null,
           "passabilityStatus": "OPEN",
-          "passabilityNote": "演示规则：校内人行道默认开放（2026-11-15 团队确认）；OSM 来源属性保留：highway=cycleway、walk_permission=unspecified、access=None。距离与耗时为地图估算。",
+          "passabilityNote": "校内步行段（团队确认）；OSM：highway=cycleway、walk_permission=unspecified、access=None。距离与耗时为地图估算。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -789,7 +789,7 @@
           "highway": "cycleway",
           "roadName": null,
           "passabilityStatus": "OPEN",
-          "passabilityNote": "演示规则：校内人行道默认开放（2026-11-15 团队确认）；OSM 来源属性保留：highway=cycleway、walk_permission=unspecified、access=None。距离与耗时为地图估算。",
+          "passabilityNote": "校内步行段（团队确认）；OSM：highway=cycleway、walk_permission=unspecified、access=None。距离与耗时为地图估算。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -823,7 +823,7 @@
           "highway": "living_street",
           "roadName": null,
           "passabilityStatus": "OPEN",
-          "passabilityNote": "演示规则：校内人行道默认开放（2026-11-15 团队确认）；OSM 来源属性保留：highway=living_street、walk_permission=unspecified、access=None。距离与耗时为地图估算。",
+          "passabilityNote": "校内步行段（团队确认）；OSM：highway=living_street、walk_permission=unspecified、access=None。距离与耗时为地图估算。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -857,7 +857,7 @@
           "highway": "footway",
           "roadName": null,
           "passabilityStatus": "OPEN",
-          "passabilityNote": "演示规则：校内人行道默认开放（2026-11-15 团队确认）；OSM 来源属性保留：highway=footway、walk_permission=unspecified、access=None。距离与耗时为地图估算。",
+          "passabilityNote": "校内步行段（团队确认）；OSM：highway=footway、walk_permission=unspecified、access=None。距离与耗时为地图估算。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -891,7 +891,7 @@
           "highway": "living_street",
           "roadName": null,
           "passabilityStatus": "OPEN",
-          "passabilityNote": "演示规则：校内人行道默认开放（2026-11-15 团队确认）；OSM 来源属性保留：highway=living_street、walk_permission=unspecified、access=None。距离与耗时为地图估算。",
+          "passabilityNote": "校内步行段（团队确认）；OSM：highway=living_street、walk_permission=unspecified、access=None。距离与耗时为地图估算。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -925,7 +925,7 @@
           "highway": "living_street",
           "roadName": null,
           "passabilityStatus": "OPEN",
-          "passabilityNote": "演示规则：校内人行道默认开放（2026-11-15 团队确认）；OSM 来源属性保留：highway=living_street、walk_permission=unspecified、access=None。距离与耗时为地图估算。",
+          "passabilityNote": "校内步行段（团队确认）；OSM：highway=living_street、walk_permission=unspecified、access=None。距离与耗时为地图估算。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -963,7 +963,7 @@
           "highway": "living_street",
           "roadName": null,
           "passabilityStatus": "OPEN",
-          "passabilityNote": "演示规则：校内人行道默认开放（2026-11-15 团队确认）；OSM 来源属性保留：highway=living_street、walk_permission=unspecified、access=None。距离与耗时为地图估算。",
+          "passabilityNote": "校内步行段（团队确认）；OSM：highway=living_street、walk_permission=unspecified、access=None。距离与耗时为地图估算。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -997,7 +997,7 @@
           "highway": "living_street",
           "roadName": null,
           "passabilityStatus": "OPEN",
-          "passabilityNote": "演示规则：校内人行道默认开放（2026-11-15 团队确认）；OSM 来源属性保留：highway=living_street、walk_permission=unspecified、access=None。距离与耗时为地图估算。",
+          "passabilityNote": "校内步行段（团队确认）；OSM：highway=living_street、walk_permission=unspecified、access=None。距离与耗时为地图估算。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -1039,7 +1039,7 @@
           "highway": "residential",
           "roadName": "知行路",
           "passabilityStatus": "OPEN",
-          "passabilityNote": "演示规则：校内人行道默认开放（2026-11-15 团队确认）；OSM 来源属性保留：highway=residential、walk_permission=conditional、access=permit。距离与耗时为地图估算。",
+          "passabilityNote": "校内步行段（团队确认）；OSM：highway=residential、walk_permission=conditional、access=permit。距离与耗时为地图估算。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -1089,7 +1089,7 @@
           "highway": "residential",
           "roadName": null,
           "passabilityStatus": "OPEN",
-          "passabilityNote": "用户确认东门可步行通过（2026-11-15 团队确认）；OSM 来源属性保留：highway=residential、walk_permission=conditional、access=permit。距离与耗时为地图估算。",
+          "passabilityNote": "东门出校方向（团队确认）；OSM：highway=residential、walk_permission=conditional、access=permit。距离与耗时为地图估算。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -1135,28 +1135,28 @@
       ],
       "walkMeters": 1807.87,
       "durationSeconds": 1369,
-      "durationBasis": "按 1.33 m/s（约 4.8 km/h）平地步行速度估算；每段 durationSeconds=ceil(段长度/1.33)，总秒数=各段之和；未计入楼梯、坡道、闸机等待、校门排队与现场绕行，现场实测前为估算值。",
+      "durationBasis": "每段按 1.33 m/s 估算，秒数向上取整，总耗时为各段之和。",
       "verificationStatus": "APPLICATION_VERIFIED",
       "verifiedAt": "2026-11-15",
-      "verificationMethod": "团队确认通行＋地图路网估算。2026-11-15 用户确认东门可步行通过，指定人行道默认开放。2026-11-19 用户确认已启用接驳按无门禁时段处理；起点为楼外接入点，距离与耗时为地图估算。",
+      "verificationMethod": "团队确认楼外接入点和东门步行通行，距离和耗时按地图路网估算。",
       "verificationBasis": [
         "S04 OSM WGS84：天佑斋1号楼外接入点 osm_node_9893299669，经宿舍区通道与知行路连接东门。",
-        "S01/S02 总平面图对照建筑与周边路径；演示起点使用楼外路网点，不要求精确门位。",
+        "S01/S02 总平面图用于对照建筑与楼外路径。",
         "东门出校点与 W1-04 campus_gate_east 对齐：osm_node_13469658219。",
         "AMAP_WALKING_2026_11_19：对转换后的楼外接入点和东门出校点复查，返回 1830 米、1464 秒，终点接近传入出校点。",
-        "TEAM_CONFIRMATION_2026_11_15：用户在项目会话中明确确认“可步行”，适用于东门出校方向。",
-        "DEMO_WALKWAY_DEFAULT_OPEN：用户指定演示人行道默认开放，楼外接入点即可，不要求精确门位。",
-        "PROJECT_GATE_HOURS_UNRESTRICTED_2026_11_19：用户指定已启用的东门接驳不设门禁时段，作为本版项目规则。"
+        "TEAM_CONFIRMATION_2026_11_15：东门出校方向可步行。",
+        "DEMO_WALKWAY_DEFAULT_OPEN：校园段从楼外人行路网接入。",
+        "PROJECT_GATE_HOURS_UNRESTRICTED_2026_11_19：东门接驳的算路时段不限。"
       ],
       "missingEvidence": [],
       "accessRules": {
         "direction": "OUTBOUND",
         "pedestrianAccess": "PERMITTED",
-        "pedestrianAccessBasis": "2026-11-15 团队确认东门可步行通过，演示沿现有东门出校点衔接城市段；OSM 出校方向及几何保留，来源机动车道标签不作为团队确认的人行禁行依据。",
-        "gateOpenHours": "项目按全天可通行处理",
+        "pedestrianAccessBasis": "2026-11-15 团队确认东门出校方向可步行。",
+        "gateOpenHours": "算路时段不限",
         "gateOpenHoursStatus": "PROJECT_ASSUMED_UNRESTRICTED",
         "timeRestrictions": [],
-        "timeRestrictionBasis": "2026-11-19 用户指定已启用的东门接驳不设门禁时段，作为项目算路规则。"
+        "timeRestrictionBasis": "PROJECT_GATE_HOURS_UNRESTRICTED_2026_11_19：算路时段不限。"
       },
       "sourceRefs": [
         "S01",
@@ -1212,7 +1212,7 @@
           "highway": "living_street",
           "roadName": null,
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=unspecified，access=None。",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -1261,7 +1261,7 @@
           "highway": "cycleway",
           "roadName": null,
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=unspecified，access=None。",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -1306,7 +1306,7 @@
           "highway": "living_street",
           "roadName": null,
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=unspecified，access=None。",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -1391,7 +1391,7 @@
           "highway": "pedestrian",
           "roadName": null,
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=unspecified，access=None。",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -1428,7 +1428,7 @@
           "highway": "residential",
           "roadName": "承唐路",
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=unspecified，access=None。",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -1461,12 +1461,11 @@
       ],
       "walkMeters": 961.09,
       "durationSeconds": 725,
-      "durationBasis": "按 1.33 m/s 估算，各段步行秒数向上取整，总耗时为各段之和。",
+      "durationBasis": "每段按 1.33 m/s 估算，秒数向上取整，总耗时为各段之和。",
       "verificationStatus": "PROJECT_ASSUMED_OPEN",
-      "verificationMethod": "项目试用假设与 OSM 步行路网估算",
+      "verificationMethod": "OSM 步行路网估算",
       "verificationBasis": [
-        "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。",
-        "出校点采用应用地图所对应的 OSM 路网节点 osm_node_2178309445。"
+        "出校点采用 OSM 路网节点 osm_node_2178309445。"
       ],
       "missingEvidence": [
         "实际人行通行与开放时段"
@@ -1474,11 +1473,11 @@
       "accessRules": {
         "direction": "OUTBOUND",
         "pedestrianAccess": "ASSUMED_OPEN",
-        "pedestrianAccessBasis": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。",
-        "gateOpenHours": "试用按全天开放处理",
+        "pedestrianAccessBasis": "步行出校纳入路线规划。",
+        "gateOpenHours": "算路时段不限",
         "gateOpenHoursStatus": "PROJECT_ASSUMED_UNRESTRICTED",
         "timeRestrictions": [],
-        "timeRestrictionBasis": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。"
+        "timeRestrictionBasis": "算路时段不限。"
       },
       "sourceRefs": [
         "S04",
@@ -1530,7 +1529,7 @@
           "highway": "living_street",
           "roadName": null,
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=unspecified，access=None。",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -1583,7 +1582,7 @@
           "highway": "footway",
           "roadName": null,
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=unspecified，access=None。",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -1664,7 +1663,7 @@
           "highway": "cycleway",
           "roadName": null,
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=unspecified，access=None。",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -1697,7 +1696,7 @@
           "highway": "cycleway",
           "roadName": "石桥",
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=unspecified，access=None。",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -1730,7 +1729,7 @@
           "highway": "cycleway",
           "roadName": null,
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=unspecified，access=None。",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -1763,7 +1762,7 @@
           "highway": "residential",
           "roadName": null,
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=unspecified，access=None。",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -1812,7 +1811,7 @@
           "highway": "residential",
           "roadName": "菁华路",
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=unspecified，access=None。",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -1857,7 +1856,7 @@
           "highway": "residential",
           "roadName": null,
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=unspecified，access=None。",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -1882,12 +1881,11 @@
       ],
       "walkMeters": 992.55,
       "durationSeconds": 750,
-      "durationBasis": "按 1.33 m/s 估算，各段步行秒数向上取整，总耗时为各段之和。",
+      "durationBasis": "每段按 1.33 m/s 估算，秒数向上取整，总耗时为各段之和。",
       "verificationStatus": "PROJECT_ASSUMED_OPEN",
-      "verificationMethod": "项目试用假设与 OSM 步行路网估算",
+      "verificationMethod": "OSM 步行路网估算",
       "verificationBasis": [
-        "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。",
-        "出校点采用应用地图所对应的 OSM 路网节点 osm_node_2178323767。"
+        "出校点采用 OSM 路网节点 osm_node_2178323767。"
       ],
       "missingEvidence": [
         "实际人行通行与开放时段"
@@ -1895,11 +1893,11 @@
       "accessRules": {
         "direction": "OUTBOUND",
         "pedestrianAccess": "ASSUMED_OPEN",
-        "pedestrianAccessBasis": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。",
-        "gateOpenHours": "试用按全天开放处理",
+        "pedestrianAccessBasis": "步行出校纳入路线规划。",
+        "gateOpenHours": "算路时段不限",
         "gateOpenHoursStatus": "PROJECT_ASSUMED_UNRESTRICTED",
         "timeRestrictions": [],
-        "timeRestrictionBasis": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。"
+        "timeRestrictionBasis": "算路时段不限。"
       },
       "sourceRefs": [
         "S04",
@@ -1951,7 +1949,7 @@
           "highway": "pedestrian",
           "roadName": null,
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=unspecified，access=None。",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -1984,7 +1982,7 @@
           "highway": "pedestrian",
           "roadName": null,
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=unspecified，access=None。",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -2017,7 +2015,7 @@
           "highway": "pedestrian",
           "roadName": null,
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=unspecified，access=None。",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -2050,7 +2048,7 @@
           "highway": "pedestrian",
           "roadName": null,
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=unspecified，access=None。",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -2099,7 +2097,7 @@
           "highway": "residential",
           "roadName": null,
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=unspecified，access=None。",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -2136,7 +2134,7 @@
           "highway": "residential",
           "roadName": null,
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=unspecified，access=None。",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -2189,12 +2187,11 @@
       ],
       "walkMeters": 561.45,
       "durationSeconds": 425,
-      "durationBasis": "按 1.33 m/s 估算，各段步行秒数向上取整，总耗时为各段之和。",
+      "durationBasis": "每段按 1.33 m/s 估算，秒数向上取整，总耗时为各段之和。",
       "verificationStatus": "PROJECT_ASSUMED_OPEN",
-      "verificationMethod": "项目试用假设与 OSM 步行路网估算",
+      "verificationMethod": "OSM 步行路网估算",
       "verificationBasis": [
-        "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。",
-        "出校点采用应用地图所对应的 OSM 路网节点 osm_node_8386702126。"
+        "出校点采用 OSM 路网节点 osm_node_8386702126。"
       ],
       "missingEvidence": [
         "实际人行通行与开放时段"
@@ -2202,11 +2199,11 @@
       "accessRules": {
         "direction": "OUTBOUND",
         "pedestrianAccess": "ASSUMED_OPEN",
-        "pedestrianAccessBasis": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。",
-        "gateOpenHours": "试用按全天开放处理",
+        "pedestrianAccessBasis": "步行出校纳入路线规划。",
+        "gateOpenHours": "算路时段不限",
         "gateOpenHoursStatus": "PROJECT_ASSUMED_UNRESTRICTED",
         "timeRestrictions": [],
-        "timeRestrictionBasis": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。"
+        "timeRestrictionBasis": "算路时段不限。"
       },
       "sourceRefs": [
         "S04",
@@ -2258,7 +2255,7 @@
           "highway": "living_street",
           "roadName": null,
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=unspecified，access=None。",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -2363,7 +2360,7 @@
           "highway": "cycleway",
           "roadName": null,
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=unspecified，access=None。",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -2400,7 +2397,7 @@
           "highway": "cycleway",
           "roadName": "X桥",
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=unspecified，access=None。",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -2453,7 +2450,7 @@
           "highway": "cycleway",
           "roadName": "X桥",
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=unspecified，access=None。",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -2502,7 +2499,7 @@
           "highway": "cycleway",
           "roadName": null,
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=unspecified，access=None。",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -2535,7 +2532,7 @@
           "highway": "footway",
           "roadName": null,
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=unspecified，access=None。",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -2632,7 +2629,7 @@
           "highway": "cycleway",
           "roadName": null,
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=unspecified，access=None。",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -2665,7 +2662,7 @@
           "highway": "residential",
           "roadName": null,
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=unspecified，access=None。",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -2722,7 +2719,7 @@
           "highway": "residential",
           "roadName": null,
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=unspecified，access=None。",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -2755,7 +2752,7 @@
           "highway": "residential",
           "roadName": null,
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=unspecified，access=None。",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -2788,7 +2785,7 @@
           "highway": "residential",
           "roadName": "精勤路",
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=unspecified，access=None。",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -2853,7 +2850,7 @@
           "highway": "residential",
           "roadName": "精勤路",
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=unspecified，access=None。",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -2886,7 +2883,7 @@
           "highway": "residential",
           "roadName": "精勤路",
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=unspecified，access=None。",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -2935,7 +2932,7 @@
           "highway": "residential",
           "roadName": "精勤路",
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=unspecified，access=None。",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -2968,7 +2965,7 @@
           "highway": "residential",
           "roadName": "精勤路",
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=unspecified，access=None。",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -3025,13 +3022,12 @@
       ],
       "walkMeters": 1291.28,
       "durationSeconds": 979,
-      "durationBasis": "按 1.33 m/s 估算，各段步行秒数向上取整，总耗时为各段之和。",
+      "durationBasis": "每段按 1.33 m/s 估算，秒数向上取整，总耗时为各段之和。",
       "verificationStatus": "PROJECT_ASSUMED_OPEN",
-      "verificationMethod": "项目试用假设与 OSM 步行路网估算",
+      "verificationMethod": "OSM 步行路网估算",
       "verificationBasis": [
-        "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。",
-        "出校点采用应用地图所对应的 OSM 路网节点 osm_node_9893305424。",
-        "OSM 历史数据曾标记 locked=yes，现按项目试用规则纳入；现场锁闭时请改走其他校门。"
+        "出校点采用 OSM 路网节点 osm_node_9893305424。",
+        "OSM 历史标记：locked=yes。"
       ],
       "missingEvidence": [
         "实际人行通行与开放时段"
@@ -3039,11 +3035,11 @@
       "accessRules": {
         "direction": "OUTBOUND",
         "pedestrianAccess": "ASSUMED_OPEN",
-        "pedestrianAccessBasis": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。",
-        "gateOpenHours": "试用按全天开放处理",
+        "pedestrianAccessBasis": "步行出校纳入路线规划。",
+        "gateOpenHours": "算路时段不限",
         "gateOpenHoursStatus": "PROJECT_ASSUMED_UNRESTRICTED",
         "timeRestrictions": [],
-        "timeRestrictionBasis": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。"
+        "timeRestrictionBasis": "算路时段不限。"
       },
       "sourceRefs": [
         "S04",
@@ -3095,7 +3091,7 @@
           "highway": "living_street",
           "roadName": null,
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=unspecified，access=None。",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -3200,7 +3196,7 @@
           "highway": "cycleway",
           "roadName": null,
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=unspecified，access=None。",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -3233,7 +3229,7 @@
           "highway": "footway",
           "roadName": null,
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=unspecified，access=None。",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -3270,7 +3266,7 @@
           "highway": "footway",
           "roadName": null,
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=unspecified，access=None。",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -3303,7 +3299,7 @@
           "highway": "footway",
           "roadName": null,
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=unspecified，access=None。",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -3336,7 +3332,7 @@
           "highway": "footway",
           "roadName": null,
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=unspecified，access=None。",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -3405,7 +3401,7 @@
           "highway": "residential",
           "roadName": null,
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=unspecified，access=None。",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -3446,7 +3442,7 @@
           "highway": "footway",
           "roadName": null,
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=unspecified，access=None。",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -3479,7 +3475,7 @@
           "highway": "residential",
           "roadName": null,
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=unspecified，access=None。",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -3508,12 +3504,11 @@
       ],
       "walkMeters": 1015.05,
       "durationSeconds": 767,
-      "durationBasis": "按 1.33 m/s 估算，各段步行秒数向上取整，总耗时为各段之和。",
+      "durationBasis": "每段按 1.33 m/s 估算，秒数向上取整，总耗时为各段之和。",
       "verificationStatus": "PROJECT_ASSUMED_OPEN",
-      "verificationMethod": "项目试用假设与 OSM 步行路网估算",
+      "verificationMethod": "OSM 步行路网估算",
       "verificationBasis": [
-        "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。",
-        "出校点采用应用地图所对应的 OSM 路网节点 osm_node_11668769188。",
+        "出校点采用 OSM 路网节点 osm_node_11668769188。",
         "2026-11-20 高德步行规划至交大兴业北街站 D2 口，项目出校路网点出发约 377 米，西门展示点出发约 316 米。"
       ],
       "missingEvidence": [
@@ -3522,11 +3517,11 @@
       "accessRules": {
         "direction": "OUTBOUND",
         "pedestrianAccess": "ASSUMED_OPEN",
-        "pedestrianAccessBasis": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。",
-        "gateOpenHours": "试用按全天开放处理",
+        "pedestrianAccessBasis": "步行出校纳入路线规划。",
+        "gateOpenHours": "算路时段不限",
         "gateOpenHoursStatus": "PROJECT_ASSUMED_UNRESTRICTED",
         "timeRestrictions": [],
-        "timeRestrictionBasis": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。"
+        "timeRestrictionBasis": "算路时段不限。"
       },
       "sourceRefs": [
         "S04",
@@ -3580,7 +3575,7 @@
           "highway": "footway",
           "roadName": null,
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=unspecified，access=None。",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -3621,7 +3616,7 @@
           "highway": "footway",
           "roadName": null,
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=unspecified，access=None。",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -3658,7 +3653,7 @@
           "highway": "footway",
           "roadName": null,
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=unspecified，access=None。",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -3691,7 +3686,7 @@
           "highway": "living_street",
           "roadName": null,
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=unspecified，access=None。",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -3732,7 +3727,7 @@
           "highway": "residential",
           "roadName": null,
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=unspecified，access=None。",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -3765,7 +3760,7 @@
           "highway": "residential",
           "roadName": null,
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=unspecified，access=None。",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -3798,7 +3793,7 @@
           "highway": "residential",
           "roadName": "知行路",
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=unspecified，access=None。",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -3895,7 +3890,7 @@
           "highway": "residential",
           "roadName": "知行路",
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=conditional，access=permit。",
+          "passabilityNote": "OSM：walk_permission=conditional，access=permit。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -3928,7 +3923,7 @@
           "highway": "residential",
           "roadName": "承唐路",
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=unspecified，access=None。",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -3961,12 +3956,11 @@
       ],
       "walkMeters": 944.39,
       "durationSeconds": 715,
-      "durationBasis": "按 1.33 m/s 估算，各段步行秒数向上取整，总耗时为各段之和。",
+      "durationBasis": "每段按 1.33 m/s 估算，秒数向上取整，总耗时为各段之和。",
       "verificationStatus": "PROJECT_ASSUMED_OPEN",
-      "verificationMethod": "项目试用假设与 OSM 步行路网估算",
+      "verificationMethod": "OSM 步行路网估算",
       "verificationBasis": [
-        "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。",
-        "出校点采用应用地图所对应的 OSM 路网节点 osm_node_2178309445。"
+        "出校点采用 OSM 路网节点 osm_node_2178309445。"
       ],
       "missingEvidence": [
         "实际人行通行与开放时段"
@@ -3974,11 +3968,11 @@
       "accessRules": {
         "direction": "OUTBOUND",
         "pedestrianAccess": "ASSUMED_OPEN",
-        "pedestrianAccessBasis": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。",
-        "gateOpenHours": "试用按全天开放处理",
+        "pedestrianAccessBasis": "步行出校纳入路线规划。",
+        "gateOpenHours": "算路时段不限",
         "gateOpenHoursStatus": "PROJECT_ASSUMED_UNRESTRICTED",
         "timeRestrictions": [],
-        "timeRestrictionBasis": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。"
+        "timeRestrictionBasis": "算路时段不限。"
       },
       "sourceRefs": [
         "S04",
@@ -4030,7 +4024,7 @@
           "highway": "footway",
           "roadName": null,
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=unspecified，access=None。",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -4071,7 +4065,7 @@
           "highway": "footway",
           "roadName": null,
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=unspecified，access=None。",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -4108,7 +4102,7 @@
           "highway": "footway",
           "roadName": null,
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=unspecified，access=None。",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -4145,7 +4139,7 @@
           "highway": "footway",
           "roadName": null,
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=unspecified，access=None。",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -4178,7 +4172,7 @@
           "highway": "footway",
           "roadName": null,
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=unspecified，access=None。",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -4215,7 +4209,7 @@
           "highway": "living_street",
           "roadName": null,
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=unspecified，access=None。",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -4248,7 +4242,7 @@
           "highway": "living_street",
           "roadName": null,
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=unspecified，access=None。",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -4301,7 +4295,7 @@
           "highway": "living_street",
           "roadName": null,
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=unspecified，access=None。",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -4334,7 +4328,7 @@
           "highway": "residential",
           "roadName": "菁华路",
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=unspecified，access=None。",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -4427,7 +4421,7 @@
           "highway": "residential",
           "roadName": null,
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=unspecified，access=None。",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -4452,12 +4446,11 @@
       ],
       "walkMeters": 1451.18,
       "durationSeconds": 1097,
-      "durationBasis": "按 1.33 m/s 估算，各段步行秒数向上取整，总耗时为各段之和。",
+      "durationBasis": "每段按 1.33 m/s 估算，秒数向上取整，总耗时为各段之和。",
       "verificationStatus": "PROJECT_ASSUMED_OPEN",
-      "verificationMethod": "项目试用假设与 OSM 步行路网估算",
+      "verificationMethod": "OSM 步行路网估算",
       "verificationBasis": [
-        "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。",
-        "出校点采用应用地图所对应的 OSM 路网节点 osm_node_2178323767。"
+        "出校点采用 OSM 路网节点 osm_node_2178323767。"
       ],
       "missingEvidence": [
         "实际人行通行与开放时段"
@@ -4465,11 +4458,11 @@
       "accessRules": {
         "direction": "OUTBOUND",
         "pedestrianAccess": "ASSUMED_OPEN",
-        "pedestrianAccessBasis": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。",
-        "gateOpenHours": "试用按全天开放处理",
+        "pedestrianAccessBasis": "步行出校纳入路线规划。",
+        "gateOpenHours": "算路时段不限",
         "gateOpenHoursStatus": "PROJECT_ASSUMED_UNRESTRICTED",
         "timeRestrictions": [],
-        "timeRestrictionBasis": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。"
+        "timeRestrictionBasis": "算路时段不限。"
       },
       "sourceRefs": [
         "S04",
@@ -4521,7 +4514,7 @@
           "highway": "footway",
           "roadName": null,
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=unspecified，access=None。",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -4562,7 +4555,7 @@
           "highway": "footway",
           "roadName": null,
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=unspecified，access=None。",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -4599,7 +4592,7 @@
           "highway": "footway",
           "roadName": null,
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=unspecified，access=None。",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -4632,7 +4625,7 @@
           "highway": "living_street",
           "roadName": null,
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=unspecified，access=None。",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -4665,7 +4658,7 @@
           "highway": "living_street",
           "roadName": null,
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=unspecified，access=None。",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -4702,7 +4695,7 @@
           "highway": "living_street",
           "roadName": null,
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=unspecified，access=None。",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -4739,7 +4732,7 @@
           "highway": "residential",
           "roadName": null,
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=unspecified，access=None。",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -4888,7 +4881,7 @@
           "highway": "residential",
           "roadName": null,
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=unspecified，access=None。",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -4929,7 +4922,7 @@
           "highway": "residential",
           "roadName": null,
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=unspecified，access=None。",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -4998,7 +4991,7 @@
           "highway": "residential",
           "roadName": null,
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=unspecified，access=None。",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -5051,12 +5044,11 @@
       ],
       "walkMeters": 1704.86,
       "durationSeconds": 1286,
-      "durationBasis": "按 1.33 m/s 估算，各段步行秒数向上取整，总耗时为各段之和。",
+      "durationBasis": "每段按 1.33 m/s 估算，秒数向上取整，总耗时为各段之和。",
       "verificationStatus": "PROJECT_ASSUMED_OPEN",
-      "verificationMethod": "项目试用假设与 OSM 步行路网估算",
+      "verificationMethod": "OSM 步行路网估算",
       "verificationBasis": [
-        "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。",
-        "出校点采用应用地图所对应的 OSM 路网节点 osm_node_8386702126。"
+        "出校点采用 OSM 路网节点 osm_node_8386702126。"
       ],
       "missingEvidence": [
         "实际人行通行与开放时段"
@@ -5064,11 +5056,11 @@
       "accessRules": {
         "direction": "OUTBOUND",
         "pedestrianAccess": "ASSUMED_OPEN",
-        "pedestrianAccessBasis": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。",
-        "gateOpenHours": "试用按全天开放处理",
+        "pedestrianAccessBasis": "步行出校纳入路线规划。",
+        "gateOpenHours": "算路时段不限",
         "gateOpenHoursStatus": "PROJECT_ASSUMED_UNRESTRICTED",
         "timeRestrictions": [],
-        "timeRestrictionBasis": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。"
+        "timeRestrictionBasis": "算路时段不限。"
       },
       "sourceRefs": [
         "S04",
@@ -5120,7 +5112,7 @@
           "highway": "footway",
           "roadName": null,
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=unspecified，access=None。",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -5161,7 +5153,7 @@
           "highway": "footway",
           "roadName": null,
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=unspecified，access=None。",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -5198,7 +5190,7 @@
           "highway": "footway",
           "roadName": null,
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=unspecified，access=None。",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -5231,7 +5223,7 @@
           "highway": "living_street",
           "roadName": null,
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=unspecified，access=None。",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -5268,7 +5260,7 @@
           "highway": "living_street",
           "roadName": null,
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=unspecified，access=None。",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -5317,7 +5309,7 @@
           "highway": "living_street",
           "roadName": null,
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=unspecified，access=None。",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -5350,7 +5342,7 @@
           "highway": "residential",
           "roadName": "菁华路",
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=unspecified，access=None。",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -5383,7 +5375,7 @@
           "highway": "residential",
           "roadName": "菁华路",
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=unspecified，access=None。",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -5416,7 +5408,7 @@
           "highway": "residential",
           "roadName": "菁华路",
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=unspecified，access=None。",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -5449,7 +5441,7 @@
           "highway": "residential",
           "roadName": "精勤路",
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=unspecified，access=None。",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -5478,13 +5470,12 @@
       ],
       "walkMeters": 549.99,
       "durationSeconds": 419,
-      "durationBasis": "按 1.33 m/s 估算，各段步行秒数向上取整，总耗时为各段之和。",
+      "durationBasis": "每段按 1.33 m/s 估算，秒数向上取整，总耗时为各段之和。",
       "verificationStatus": "PROJECT_ASSUMED_OPEN",
-      "verificationMethod": "项目试用假设与 OSM 步行路网估算",
+      "verificationMethod": "OSM 步行路网估算",
       "verificationBasis": [
-        "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。",
-        "出校点采用应用地图所对应的 OSM 路网节点 osm_node_9893305424。",
-        "OSM 历史数据曾标记 locked=yes，现按项目试用规则纳入；现场锁闭时请改走其他校门。"
+        "出校点采用 OSM 路网节点 osm_node_9893305424。",
+        "OSM 历史标记：locked=yes。"
       ],
       "missingEvidence": [
         "实际人行通行与开放时段"
@@ -5492,11 +5483,11 @@
       "accessRules": {
         "direction": "OUTBOUND",
         "pedestrianAccess": "ASSUMED_OPEN",
-        "pedestrianAccessBasis": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。",
-        "gateOpenHours": "试用按全天开放处理",
+        "pedestrianAccessBasis": "步行出校纳入路线规划。",
+        "gateOpenHours": "算路时段不限",
         "gateOpenHoursStatus": "PROJECT_ASSUMED_UNRESTRICTED",
         "timeRestrictions": [],
-        "timeRestrictionBasis": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。"
+        "timeRestrictionBasis": "算路时段不限。"
       },
       "sourceRefs": [
         "S04",
@@ -5548,7 +5539,7 @@
           "highway": "footway",
           "roadName": null,
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=unspecified，access=None。",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -5589,7 +5580,7 @@
           "highway": "footway",
           "roadName": null,
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=unspecified，access=None。",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -5626,7 +5617,7 @@
           "highway": "footway",
           "roadName": null,
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=unspecified，access=None。",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -5663,7 +5654,7 @@
           "highway": "footway",
           "roadName": null,
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=unspecified，access=None。",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -5696,7 +5687,7 @@
           "highway": "footway",
           "roadName": null,
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=unspecified，access=None。",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -5733,7 +5724,7 @@
           "highway": "living_street",
           "roadName": null,
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=unspecified，access=None。",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -5766,7 +5757,7 @@
           "highway": "living_street",
           "roadName": null,
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=unspecified，access=None。",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -5819,7 +5810,7 @@
           "highway": "living_street",
           "roadName": null,
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=unspecified，access=None。",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -5852,7 +5843,7 @@
           "highway": "residential",
           "roadName": "菁华路",
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=unspecified，access=None。",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -5905,7 +5896,7 @@
           "highway": "residential",
           "roadName": null,
           "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。 OSM：walk_permission=unspecified，access=None。",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
           "geometry": {
             "coordinateSystem": "WGS84",
             "points": [
@@ -5930,12 +5921,11 @@
       ],
       "walkMeters": 753.95,
       "durationSeconds": 572,
-      "durationBasis": "按 1.33 m/s 估算，各段步行秒数向上取整，总耗时为各段之和。",
+      "durationBasis": "每段按 1.33 m/s 估算，秒数向上取整，总耗时为各段之和。",
       "verificationStatus": "PROJECT_ASSUMED_OPEN",
-      "verificationMethod": "项目试用假设与 OSM 步行路网估算",
+      "verificationMethod": "OSM 步行路网估算",
       "verificationBasis": [
-        "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。",
-        "出校点采用应用地图所对应的 OSM 路网节点 osm_node_11668769188。",
+        "出校点采用 OSM 路网节点 osm_node_11668769188。",
         "2026-11-20 高德步行规划至交大兴业北街站 D2 口，项目出校路网点出发约 377 米，西门展示点出发约 316 米。"
       ],
       "missingEvidence": [
@@ -5944,11 +5934,11 @@
       "accessRules": {
         "direction": "OUTBOUND",
         "pedestrianAccess": "ASSUMED_OPEN",
-        "pedestrianAccessBasis": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。",
-        "gateOpenHours": "试用按全天开放处理",
+        "pedestrianAccessBasis": "步行出校纳入路线规划。",
+        "gateOpenHours": "算路时段不限",
         "gateOpenHoursStatus": "PROJECT_ASSUMED_UNRESTRICTED",
         "timeRestrictions": [],
-        "timeRestrictionBasis": "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。"
+        "timeRestrictionBasis": "算路时段不限。"
       },
       "sourceRefs": [
         "S04",

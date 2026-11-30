@@ -265,7 +265,6 @@ public class JourneyService {
                         ? "高德候选中暂无可用的地铁加步行方案" : "暂无可用的" + mode.label + "方案");
             }
         }
-        addTrialGateWarnings(warnings, gates, plans.stream().map(JourneyModes.Plan::route).toList());
         JourneyModes.Status status = plans.isEmpty() ? JourneyModes.Status.NO_ROUTE
                 : plans.size() == JourneyModes.Mode.values().length ? JourneyModes.Status.SUCCEEDED
                 : JourneyModes.Status.PARTIAL;
@@ -566,17 +565,15 @@ public class JourneyService {
             List<JourneyPlan> plans = selection.metroOnly()
                     ? JourneyPlanRanking.arrange(candidates, selection.preference())
                     : arrangePlans(candidates, selection.preference());
-            List<String> warnings = successWarnings(failures);
-            addTrialGateWarnings(warnings, connectors, plans);
             return new JourneyResponse(requestId, JourneyStatus.SUCCEEDED, plans, queriedAt,
-                    campusDataVersion, providerName, warnings);
+                    campusDataVersion, providerName, searchWarnings(failures));
         }
         if (!anySearchCompleted && !failures.isEmpty()) {
             throw mapAllFailures(failures, requestId, credentials != null);
         }
-        List<String> warnings = successWarnings(failures);
+        List<String> warnings = searchWarnings(failures);
         if (cutoff != null && unknownArrival) {
-            warnings.add("部分候选缺少预计到达时间，无法验证是否准时。");
+            warnings.add("部分方案缺少到达时间，无法判断是否准时。");
         }
         return new JourneyResponse(requestId, JourneyStatus.NO_ROUTE, List.of(), queriedAt,
                 campusDataVersion, providerName, warnings);
@@ -867,28 +864,12 @@ public class JourneyService {
         return List.copyOf(sources);
     }
 
-    private List<String> successWarnings(List<ProviderFailure> failures) {
+    private List<String> searchWarnings(List<ProviderFailure> failures) {
         List<String> warnings = new ArrayList<>();
         for (ProviderFailure failure : failures) {
-            warnings.add("校门 " + failure.gateId() + " 的出校点城市段查询失败（"
-                    + failure.code() + "），本次未返回该出校点的候选");
+            warnings.add("校门 " + failure.gateId() + " 的城市段查询失败（" + failure.code() + "）");
         }
         return warnings;
-    }
-
-    private void addTrialGateWarnings(List<String> warnings, List<CampusConnector> gates, List<JourneyPlan> plans) {
-        List<String> trialGates = gates.stream()
-                .filter(connector -> CampusConnectorService.PROJECT_ASSUMED_OPEN.equals(connector.verificationStatus()))
-                .filter(connector -> plans.stream().anyMatch(plan -> connector.gateId().equals(plan.gateId())))
-                .map(CampusConnector::gateName)
-                .distinct()
-                .toList();
-        if (!trialGates.isEmpty()) {
-            warnings.add(String.join("、", trialGates) + "按项目试用规则视为开放，实际通行以现场为准。");
-            if (trialGates.contains("西南门")) {
-                warnings.add("西南门的历史地图数据曾标记门锁，现场锁闭时请改走其他校门。");
-            }
-        }
     }
 
     private JourneyApiException mapAllFailures(List<ProviderFailure> failures, String requestId, boolean personal) {

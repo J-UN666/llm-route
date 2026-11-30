@@ -97,14 +97,11 @@
         路线分段信息不完整，建议重新查询。
       </view>
       <view v-if="model.missingGeometryCount > 0" class="jd-warn">
-        部分路段未提供轨迹，地图只显示已有路线。
+        部分路段缺少地图轨迹。
       </view>
 
       <view class="jd-foot">
         <text class="jd-foot-line">来源 {{ sourcesText }}</text>
-        <text class="jd-foot-line jd-foot-note">
-          步行和换乘时间为估算值，请留意车站指引。
-        </text>
       </view>
     </template>
   </view>
@@ -487,7 +484,4 @@ const sourcesText = computed(() => (props.plan ? formatPlanSources(props.plan.so
   word-break: break-all;
 }
 
-.jd-foot-note {
-  color: #9fb0c2;
-}
 </style>

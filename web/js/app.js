@@ -777,7 +777,7 @@
   document.getElementById('statProh').textContent = router.stats.prohibited + ' 段';
   document.getElementById('statDate').textContent = DATA.collected_on;
   document.getElementById('dataStatusText').textContent =
-    'OSM WGS84 · ' + DATA.gates.length + ' 个校门候选 · 未实地验收';
+    'OSM WGS84 · ' + DATA.gates.length + ' 个校门候选';
 
   /* ================= 组合框 ================= */
   function buildCombo(inputEl, listEl, opts) {
@@ -933,7 +933,7 @@
   function setHint(el, h, isOrigin) {
     el.classList.remove('warn');
     if (h.kind === 'city') {
-      el.textContent = '城市目的地 · ' + (h.meta || '成都') + ' · 城市段数据为人工整理，仅供参考';
+      el.textContent = '城市目的地 · ' + (h.meta || '成都');
       el.classList.add('warn');
     } else if (h.kind === 'gate') {
       el.textContent = '校门 · 开放状态待核实（数据包未提供通行规则）' +
@@ -1461,11 +1461,10 @@
     /* 城市段 */
     if (res.city && res.city.ok) {
       h.push('<div class="res-card">');
-      h.push('<div class="res-card-head"><span class="dotmark"></span>城市接驳段' +
-        '<span class="pill pill-warn" style="margin-left:auto">未核验</span></div>');
+      h.push('<div class="res-card-head"><span class="dotmark"></span>城市接驳示例</div>');
       h.push('<div class="res-card-body">');
       h.push('<div style="font-size:11.5px;color:#7c8a9c;margin-bottom:9px">' +
-        '直线距离约 ' + res.city.distanceKm + ' km · 城市段数据为人工整理</div>');
+        '直线距离约 ' + res.city.distanceKm + ' 公里</div>');
       res.city.options.forEach(function (o) {
         var gateConfirmed = !!(o.gateMatch && o.gateMatch.status === 'confirmed');
         var isRoute = gateConfirmed && o.walkStatus === 'route' && o.walkM != null;
@@ -1525,21 +1524,15 @@
         esc(res.city.reason) + '</div></div>');
     }
 
-    /* 数据提示 */
-    h.push('<div class="notice notice-warn"><span class="n-ico">⚠</span><div>' +
-      '本结果基于<strong>未实地验收</strong>的候选路网：楼宇质心≠入口，校门开放规则缺失；' +
-      '校门接驳的原始文字记录存在 300m / 500m 冲突；有可追溯路线时采用 OSM 步行路线估算，' +
-      '校门对应未确认时显示接驳待核实，详见数据可信度页。请勿作为实际导航使用。</div></div>');
-
     /* 校车信息 */
     var sh = (DATA.shuttle || []).filter(function (s) { return s.d === 'weekday'; }).slice(0, 8);
     if (sh.length) {
       h.push('<div class="res-card">');
       h.push('<div class="res-card-head"><span class="dotmark" style="background:#e08a1e"></span>' +
-        '校车参考 <span class="pill pill-warn" style="margin-left:auto">2022 历史</span></div>');
+        '2022 年校车时刻</div>');
       h.push('<div class="res-card-body">');
       h.push('<div style="font-size:11.5px;color:#7c8a9c;margin-bottom:8px">' +
-        '犀浦 → 九里 · 工作日部分班次（非实时，禁止作为班次推荐）</div>');
+        '犀浦 → 九里 · 工作日部分班次</div>');
       h.push('<div class="shuttle-list">');
       sh.forEach(function (s) {
         h.push('<div class="shuttle-time">' + esc(s.t) + '</div>');
@@ -1771,19 +1764,14 @@
       (laneTxt ? kv('进/出校车道', laneTxt) : '') +
       kv('默认路由终点', defaultNode) +
       kv('坐标', g.x + ', ' + g.y) + kv('坐标系', 'WGS84') +
-      kv('距边界', g.bd + ' m') + kv('通行状态', g.pass) +
-      kv('routing_ready', 'false') +
-      '<div class="notice notice-warn" style="margin-top:14px"><span class="n-ico">⚠</span><div>' +
-      '开放时间与步行权限均未核实。</div></div>';
+      kv('距边界', g.bd + ' m') + kv('通行状态', g.pass);
     openDrawer(g.n, html);
   }
 
   function openPlaceDrawer(p) {
     var html = kv('名称', p.n) + kv('类别', CAT_NAMES[p.c] || p.c) +
       kv('OSM ID', p.id) + kv('坐标', p.x + ', ' + p.y) + kv('坐标系', 'WGS84') +
-      kv('位置角色', p.r || 'mapped_point') + kv('routing_ready', 'false') +
-      '<div class="notice notice-warn" style="margin-top:14px"><span class="n-ico">⚠</span><div>' +
-      '该点可能是<strong>建筑轮廓质心</strong>而非真实入口，不能直接作为导航起点。</div></div>';
+      kv('位置角色', p.r || 'mapped_point');
     openDrawer(p.n, html);
   }
 
@@ -1791,16 +1779,12 @@
     var kindName = { subway: '地铁站', subway_entrance: '地铁出入口', tram: '有轨电车站', bus: '公交站', transit: '交通点' };
     var html = kv('名称', t.n) + kv('类型', kindName[t.k] || t.k) +
       kv('出口编号', t.ref) + kv('OSM ID', t.id) +
-      kv('坐标', t.x + ', ' + t.y) + kv('坐标系', 'WGS84') +
-      '<div class="notice notice-info" style="margin-top:14px"><span class="n-ico">ℹ</span><div>' +
-      '站台、站点、出口分别保留为独立对象，未经关系核对，不给未命名出口强加所属站名。</div></div>';
+      kv('坐标', t.x + ', ' + t.y) + kv('坐标系', 'WGS84');
     openDrawer(t.n, html);
   }
 
   function openBuildingDrawer(b) {
-    var html = kv('名称', b.name || '未命名建筑') + kv('类别', b.category || '—') +
-      '<div class="notice notice-warn" style="margin-top:14px"><span class="n-ico">⚠</span><div>' +
-      '建筑轮廓来自 OSM，中心点不等于入口。</div></div>';
+    var html = kv('名称', b.name || '未命名建筑') + kv('类别', b.category || '—') + kv('轮廓来源', 'OSM');
     openDrawer(b.name || '未命名建筑', html);
   }
 

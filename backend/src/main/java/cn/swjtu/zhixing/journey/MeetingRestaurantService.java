@@ -365,5 +365,9 @@ public class MeetingRestaurantService {
                                  int durationDifferenceSeconds, int latestArrivalSeconds, boolean withinTarget) {}
 
     public record Reply(String requestId, OffsetDateTime departureTime, Status status, int targetDifferenceSeconds,
-                        List<Recommendation> restaurants, List<String> warnings, Category category) {}
+                        List<Recommendation> restaurants, List<String> warnings, Category category) {
+        public Reply {
+            warnings = JourneyResponse.withoutLegacyGateNotices(warnings);
+        }
+    }
 }

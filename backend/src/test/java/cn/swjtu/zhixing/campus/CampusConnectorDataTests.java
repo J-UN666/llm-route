@@ -229,15 +229,15 @@ class CampusConnectorDataTests {
     }
 
     @Test
-    void demoPassabilityAndSourceLimitationsAreExplicit() {
+    void demoConnectorsRetainAccessAndEstimationMetadata() {
         for (String id : APPROVED_DEMO_CONNECTOR_IDS) {
             JsonNode connector = connectorsById.get(id);
-            assertThat(connector.get("durationBasis").asText()).contains("估算", "现场");
+            assertThat(connector.get("durationBasis").asText()).contains("1.33 m/s", "估算");
             JsonNode rules = connector.get("accessRules");
             assertThat(rules.get("pedestrianAccess").asText()).isEqualTo("PERMITTED");
             assertThat(rules.get("gateOpenHoursStatus").asText()).isEqualTo("PROJECT_ASSUMED_UNRESTRICTED");
             assertThat(rules.get("timeRestrictions")).isEmpty();
-            assertThat(rules.get("timeRestrictionBasis").asText()).contains("项目", "用户");
+            assertThat(rules.get("timeRestrictionBasis").asText()).contains("PROJECT_GATE_HOURS_UNRESTRICTED_2026_11_19");
             for (JsonNode segment : connector.get("segments")) {
                 assertThat(segment.get("passabilityStatus").asText()).isEqualTo("OPEN");
                 assertThat(segment.get("passabilityNote").asText()).contains("OSM", "团队确认", "估算");

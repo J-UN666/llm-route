@@ -1,8 +1,5 @@
 # -*- coding: utf-8 -*-
-"""
-城市段接驳数据（人工整理的公开常识数据，用于演示与算法占位）。
-注意：城市段不是本数据包核验过的数据，页面中会显式标注 data_status。
-"""
+"""生成城市接驳示例数据及 OSM 步行接驳资料。"""
 import json, os, sys, io, math, heapq
 
 sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8', errors='replace')
@@ -101,7 +98,7 @@ DESTINATIONS = [
     {'id': 'C05', 'name': '成都南站', 'lng': 104.0690, 'lat': 30.6062, 'cat': '交通枢纽',
      'line': 'L7', 'station': '火车南站', 'note': '需换乘7号线'},
     {'id': 'C06', 'name': '双流国际机场 T2', 'lng': 103.9526, 'lat': 30.5785, 'cat': '机场',
-     'line': 'L2', 'station': '犀浦', 'note': '地铁+机场专线，城市段以地图服务为准'},
+     'line': 'L2', 'station': '犀浦', 'note': '地铁与机场专线'},
     {'id': 'C07', 'name': '西南交大九里校区', 'lng': 104.0510, 'lat': 30.6990, 'cat': '校区',
      'line': 'L7', 'station': '西南交大', 'note': '地铁6/7号线可达'},
     {'id': 'C08', 'name': '宽窄巷子', 'lng': 104.0615, 'lat': 30.6698, 'cat': '景区',
@@ -342,7 +339,7 @@ GATE_CONNECTIONS = [
         ep('osm_node_11668769188', '西门（应用层校门实体）', 103.9792051, 30.7644976, 'gate_exit'),
         ep('osm_node_8547581358', '兴业北街站 D2 地面入口', 103.9806476, 30.7620674, 'transit_entrance'),
         {'status': 'confirmed', 'level': 'application_entity',
-         'basis': '应用层 campus_gate_west：官方图标签“西门”（S01，LABEL_016，仅名称线索）对应 OSM 西侧门节点 osm_node_11668769188（S04）；未现场核实校门开放状态。'},
+         'basis': '西门名称来自官方图（S01，LABEL_016），出校点对应 OSM 节点 osm_node_11668769188（S04）。'},
         {'status': 'confirmed',
          'basis': 'OSM 节点 ref=D2，railway=subway_entrance；position_role=mapped_point，routing_ready=false。'},
         walk_m=328.9, duration_s=263.4, snap=(0, 3.847615835),
@@ -356,7 +353,7 @@ GATE_CONNECTIONS = [
         ep('osm_node_13469658219', '东门出校节点', 103.991294, 30.771698, 'gate_exit'),
         ep('osm_node_7093110874', '交大犀浦校区有轨电车站', 103.9794495, 30.7633205, 'transit_stop'),
         {'status': 'confirmed', 'level': 'application_entity',
-         'basis': 'campus_gate_east 应用层实体；OSM 东门进/出车道已合并，通行状态未核实。'},
+         'basis': '东门包含 OSM 进校和出校节点。'},
         {'status': 'confirmed',
          'basis': 'OSM railway=tram_stop 名称与资料一致；position_role=mapped_point，routing_ready=false。'},
         walk_m=1824.2, duration_s=1459.1, snap=(0.11, 1.69),
@@ -369,9 +366,9 @@ GATE_CONNECTIONS = [
         {'status': 'confirmed', 'level': 'campus_entity',
          'basis': 'campus.json 校门实体“南门”，OSM 节点 osm_node_2178309445。'},
         {'status': 'unconfirmed',
-         'basis': 'OSM 公交站无名称（name=null），不能确认其站名即“西南交大犀浦校区公交站”。'},
+         'basis': 'OSM 公交站未命名。'},
         walk_m=None,
-        endpoint_note='仅有端点坐标（OSM mapped_point，未现场验收）：直线距离由两端点 Haversine 计算；步行距离留空，公交站名对应未核实。',
+        endpoint_note='根据 OSM 端点坐标计算直线距离。未取得步行距离。',
         confidence='low',
     ),
     connection(
@@ -401,7 +398,7 @@ GATE_CONNECTIONS = [
         ep('osm_node_13469658219', '东门出校节点', 103.991294, 30.771698, 'gate_exit'),
         None,
         {'status': 'confirmed', 'level': 'application_entity',
-         'basis': 'campus_gate_east 应用层实体；OSM 东门进/出车道已合并，通行状态未核实。'},
+         'basis': '东门包含 OSM 进校和出校节点。'},
         {'status': 'unconfirmed',
          'basis': '源数据只有“林湾公交站”名称线索，无可用坐标，无法查询路线。'},
         endpoint_note='缺林湾公交站坐标，未能查询步行路线；不填固定距离。',
@@ -428,8 +425,8 @@ for d in DESTINATIONS:
 
 city = {
     'data_status': 'manual_public_common_knowledge',
-    'data_note': '城市段数据为人工整理的公开常识，未经本项目核验，仅用于演示与方案对比；校门接驳距离优先采用 OpenStreetMap routed-foot 路线查询结果（2026-11-06）；校门对应未确认时不输出步行/直线距离，无可用端点或站名未确认时保留 null，原始文字记录保留在 evidence 中。',
-    'gate_connection_method': '接驳距离优先采用可追溯的 OSM 步行路线；校门对应未确认时一律显示接驳待核实，不输出坐标或路线推导的距离；仅有端点坐标且校门对应已确认时只显示直线距离，walk_m 为 null；地铁接驳的换乘信息由线路站点序列生成，不按目的地线路反推直达。',
+    'data_note': '人工整理的城市接驳示例。步行距离来自 2026-11-06 的 OSM 路线查询，原始记录见 evidence。',
+    'gate_connection_method': '已匹配的校门优先使用 OSM 步行距离，仅有端点时使用直线距离。地铁换乘按线路站序计算。',
     'route_query': {'service': ROUTE_SERVICE, 'profile': ROUTE_PROFILE, 'crs': 'WGS84', 'query_date': ROUTE_QUERY_DATE},
     'hub': HUB,
     'lines': [{

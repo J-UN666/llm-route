@@ -6,7 +6,7 @@
     </view>
 
     <view v-if="DEMO_MODE || visibleJourney?.provider === 'DEMO'" class="notice">
-      <text>离线演示 · 示例路线，仅供体验</text>
+      <text>离线示例路线</text>
     </view>
 
     <view v-if="!messages.length && !pending && !restoring" class="welcome">

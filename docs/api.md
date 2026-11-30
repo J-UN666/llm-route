@@ -1,6 +1,6 @@
 # 接口说明
 
-基址默认 `http://127.0.0.1:8080`。距离用米、耗时用秒、金额用元；时间为带偏移的 ISO-8601，业务按 `Asia/Shanghai` 解释。未知数字保留 `null`。完整类型以 Java record 和 `frontend/src/types/journey.ts` 为准。
+默认基址为 `http://127.0.0.1:8080`。距离用米、耗时用秒、金额用元。时间使用带偏移的 ISO-8601，业务时区为 `Asia/Shanghai`。未知数字返回 `null`。类型定义见 Java record 和 `frontend/src/types/journey.ts`。
 
 ## 地点与校园接驳
 
@@ -12,9 +12,9 @@
 
 城市搜索优先匹配可算路的本地正式名或别名，其余至少两字的关键词通过高德搜索成都市内的地点，保留名称或地址匹配的结果。在线候选使用 `amap:<POI ID>`，同名地点按 ID 区分。普通表单和问路对话都可以将该 ID 作为 `destinationId`。个人服务模式的城市搜索、在线地点详情和行程带 `X-Service-Token`。离线演示使用本地地点库。搜索成功且无匹配时返回空数组，未配置 Key、超时、限额和上游失败分别返回 `PLACE_SEARCH_*` 错误。
 
-地点字段包括 `id/name/kind/category/address/aliases/routingReady/unavailableReason/verificationStatus/displayPosition/routingPosition/dataVersion/sourceRefs`。位置包含 `pointId/longitude/latitude/coordinateSystem/positionRole`。高德位置使用 `GCJ-02`。在线终点优先使用高德入口（`AMAP_POI_ENTRANCE`），缺入口时使用有效的地点标注点（`AMAP_POI_LOCATION`）。东门的 `amap_walk_endpoint` 是高德返回的步行末端，出校衔接使用 `routingPosition` 中的 WGS84 出校方向点。是否可规划路线以 `routingReady` 和具体接驳为准。
+地点字段包括 `id/name/kind/category/address/aliases/routingReady/unavailableReason/verificationStatus/displayPosition/routingPosition/dataVersion/sourceRefs`。位置包含 `pointId/longitude/latitude/coordinateSystem/positionRole`。高德位置使用 `GCJ-02`。在线终点优先使用高德入口（`AMAP_POI_ENTRANCE`），缺入口时使用有效的地点标注点（`AMAP_POI_LOCATION`）。东门的 `amap_walk_endpoint` 是高德步行末端，`routingPosition` 是用于城市段衔接的 WGS84 出校点。
 
-接驳保留起点、校门、出校点、轨迹、坐标系、米/秒指标、估算方法与核实依据。图书馆、天佑斋 1 号楼各有六座校门可选。`APPLICATION_VERIFIED` 为已确认接驳，`PROJECT_ASSUMED_OPEN` 为按项目规则启用的试用接驳。试用校门在行程 `warnings` 中提示以现场通行为准。`gateOpenHoursStatus=PROJECT_ASSUMED_UNRESTRICTED` 表示项目按无门禁时段计算。无可用接驳返回 422 `NO_APPROVED_CONNECTOR` 并附原因。
+图书馆、天佑斋 1 号楼各有六座校门可选。接驳返回出校点、轨迹、距离、耗时和数据依据。`APPLICATION_VERIFIED` 表示团队确认的接驳，`PROJECT_ASSUMED_OPEN` 表示配置启用的路网接驳。`gateOpenHoursStatus=PROJECT_ASSUMED_UNRESTRICTED` 表示算路时段不限。无可用接驳时返回 422 `NO_APPROVED_CONNECTOR` 及原因。
 
 | 名称 | 稳定 ID |
 |---|---|
@@ -39,7 +39,7 @@
 
 演示时替换为未来出发时间。偏好支持 `RECOMMENDED/LESS_WALKING/FEWER_TRANSFERS`。
 
-响应字段为 `requestId/status/plans/queriedAt/campusDataVersion/provider`，部分校门失败时可带 `warnings`。成功 `status=SUCCEEDED`；无线路为 HTTP 200、`status=NO_ROUTE`、空 `plans`。去重、排序后最多返回三条实际方案。
+响应字段为 `requestId/status/plans/queriedAt/campusDataVersion/provider`。部分查询失败或结果缺少必要数据时，可通过 `warnings` 返回原因。成功为 `status=SUCCEEDED`。无路线时返回 HTTP 200、`status=NO_ROUTE` 和空 `plans`。去重排序后最多返回三条方案。
 
 每条方案包含：
 
@@ -48,7 +48,7 @@
 - 汇总：`totalWalkingMeters/transferCount/costYuan`。
 - 分段与来源：`segments/sources/queriedAt/campusDataVersion`。
 
-分段字段为 `sequence/mode/description/fromPoint/toPoint/lineId/lineName/direction/boardingStation/alightingStation/distanceMeters/durationSeconds/geometry/coordinateSystem`。轨迹按经度、纬度排列。校园段为 WGS84，城市段通常为 GCJ-02；前端统一转换后绘制。轨迹缺失时保留文字，不画猜测路线。
+分段字段为 `sequence/mode/description/fromPoint/toPoint/lineId/lineName/direction/boardingStation/alightingStation/distanceMeters/durationSeconds/geometry/coordinateSystem`。轨迹按经度、纬度排列。校园段为 WGS84，城市段通常为 GCJ-02，前端统一转换后绘制。缺少轨迹的分段保留文字说明。
 
 组合口径：校园出发时刻 + 接驳耗时 = 城市段出发时刻；供应方需要分钟精度时向上取整，等待计入总耗时。城市段已包含的到站步行只累计一次。校园段止于所选出校点，城市段从同一点开始。未知费用、步行距离保留 `null`。
 
@@ -128,7 +128,7 @@
 | 503 | 模型未配置；数据库未就绪的 readiness |
 | 504 | 地图或模型超时 |
 
-地图 Key 缺失按城市供应方错误处理，不能回退到静态示意路线。
+未配置地图 Key 时，返回地图服务配置错误。
 
 - `/actuator/health/liveness`：进程存活，不包含数据库。
 - `/actuator/health/readiness`：包含数据库检查；数据库不可用时 503。

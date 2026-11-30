@@ -15,7 +15,7 @@
   3. 连续且同一 OSM way 的边合并为一个 segment，按顺序保存说明、米数、估算秒数、
      通行状态与 WGS84 几何；总米数/总秒数由 segment 加总，供验收核对。
   4. 估算速度 1.33 m/s（约 4.8 km/h），每段秒数向上取整，总秒数=各段之和。
-  5. 东门保留团队确认；其余校门按项目要求试用。区分试用假设与现场通行证据，明确禁行的路段仍排除。
+  5. 记录东门团队确认和其余校门的路网来源。
 
 脚本只使用 Python 标准库，可重复执行得到完全相同的 JSON（无时间戳、无随机量）。
 """
@@ -35,14 +35,15 @@ OUTPUT_PATH = REPO_ROOT / "backend" / "src" / "main" / "resources" / "data" / "c
 
 DATA_VERSION = "2026-11-20.1"
 TRIAL_SOURCE_REF = "PROJECT_ALL_GATES_TRIAL_2026_11_20"
-TRIAL_BASIS = "2026-11-20 项目决定六座校门暂按可步行出校、全天开放参与比较，实际通行以现场为准。"
+GATE_ROUTING_BASIS = "步行出校纳入路线规划。"
 CAMPUS_WEB_PATH = REPO_ROOT / "web" / "data" / "campus.json"
 REVIEWED_AT = "2026-11-15"
 TEAM_SOURCE_REF = "TEAM_CONFIRMATION_2026_11_15"
 DEMO_RULE_REF = "DEMO_WALKWAY_DEFAULT_OPEN"
 GATE_HOURS_RULE_REF = "PROJECT_GATE_HOURS_UNRESTRICTED_2026_11_19"
 AMAP_WALK_REF = "AMAP_WALKING_2026_11_19"
-WALKING_SPEED_MPS = 1.33  # 约 4.8 km/h；仅用于固定口径估算，不是现场实测
+WALKING_SPEED_MPS = 1.33
+DURATION_BASIS = f"每段按 {WALKING_SPEED_MPS} m/s 估算，秒数向上取整，总耗时为各段之和。"
 EARTH_RADIUS_M = 6371008.8
 
 LIBRARY_ORIGIN_ID = "osm_way_1098786977"
@@ -191,11 +192,11 @@ def group_segments(edges_on_path):
 
 def passability(group, is_gate_lane: bool):
     if group["walk_permission"] == "prohibited":
-        return "PROHIBITED", "来源明确禁止步行，不适用演示默认开放规则。"
-    basis = "用户确认东门可步行通过" if is_gate_lane else "演示规则：校内人行道默认开放"
+        return "PROHIBITED", "禁止步行。"
+    basis = "东门出校方向" if is_gate_lane else "校内步行段"
     return (
         "OPEN",
-        f"{basis}（2026-11-15 团队确认）；OSM 来源属性保留：highway={group['highway']}、"
+        f"{basis}（团队确认）；OSM：highway={group['highway']}、"
         f"walk_permission={group['walk_permission']}、access={group['access']}。距离与耗时为地图估算。",
     )
 
@@ -220,7 +221,7 @@ def make_segments(nodes, groups, descriptions, gate_lane_last: bool, *, trial=Fa
         status, note = passability(group, is_gate_lane)
         if trial and status != "PROHIBITED":
             status = "ASSUMED_OPEN"
-            note = f"{TRIAL_BASIS} OSM：walk_permission={group['walk_permission']}，access={group['access']}。"
+            note = f"OSM：walk_permission={group['walk_permission']}，access={group['access']}。"
         seconds = math.ceil(round(group["length_m"], 2) / WALKING_SPEED_MPS)
         duration_sum += seconds
         geometry = make_geometry(nodes, group["node_ids"])
@@ -326,40 +327,29 @@ def approved_demo_connector(nodes, edges_on_path, connector_id, origin_id, origi
         "gateExitPoint": make_point(nodes, EAST_GATE_OUTBOUND_NODE, "gate_exit", [
             "S04 OSM 东门出校方向门节点（barrier=gate），位于校园边界外侧出校车道上",
             "W1-04 应用地点已把 campus_gate_east 的 routingPosition 定为该点",
-            "2026-11-15 用户确认该东门方向可步行通过，作为演示城市段衔接点。",
+            "2026-11-15 团队确认东门出校方向可步行。",
         ]),
         "segments": segments,
         "walkMeters": walk_meters,
         "durationSeconds": duration_sum,
-        "durationBasis": (
-            f"按 {WALKING_SPEED_MPS} m/s（约 4.8 km/h）平地步行速度估算；"
-            "每段 durationSeconds=ceil(段长度/1.33)，总秒数=各段之和；"
-            "未计入楼梯、坡道、闸机等待、校门排队与现场绕行，现场实测前为估算值。"
-        ),
+        "durationBasis": DURATION_BASIS,
         "verificationStatus": "APPLICATION_VERIFIED",
         "verifiedAt": REVIEWED_AT,
-        "verificationMethod": (
-            "团队确认通行＋地图路网估算。2026-11-15 用户确认东门可步行通过，"
-            "指定人行道默认开放。2026-11-19 用户确认已启用接驳按无门禁时段处理；"
-            "起点为楼外接入点，距离与耗时为地图估算。"
-        ),
+        "verificationMethod": "团队确认楼外接入点和东门步行通行，距离和耗时按地图路网估算。",
         "verificationBasis": verification_basis + [
-            "TEAM_CONFIRMATION_2026_11_15：用户在项目会话中明确确认“可步行”，适用于东门出校方向。",
-            "DEMO_WALKWAY_DEFAULT_OPEN：用户指定演示人行道默认开放，楼外接入点即可，不要求精确门位。",
-            f"{GATE_HOURS_RULE_REF}：用户指定已启用的东门接驳不设门禁时段，作为本版项目规则。",
+            "TEAM_CONFIRMATION_2026_11_15：东门出校方向可步行。",
+            "DEMO_WALKWAY_DEFAULT_OPEN：校园段从楼外人行路网接入。",
+            f"{GATE_HOURS_RULE_REF}：东门接驳的算路时段不限。",
         ],
         "missingEvidence": [],
         "accessRules": {
             "direction": "OUTBOUND",
             "pedestrianAccess": "PERMITTED",
-            "pedestrianAccessBasis": (
-                "2026-11-15 团队确认东门可步行通过，演示沿现有东门出校点衔接城市段；"
-                "OSM 出校方向及几何保留，来源机动车道标签不作为团队确认的人行禁行依据。"
-            ),
-            "gateOpenHours": "项目按全天可通行处理",
+            "pedestrianAccessBasis": "2026-11-15 团队确认东门出校方向可步行。",
+            "gateOpenHours": "算路时段不限",
             "gateOpenHoursStatus": "PROJECT_ASSUMED_UNRESTRICTED",
             "timeRestrictions": [],
-            "timeRestrictionBasis": "2026-11-19 用户指定已启用的东门接驳不设门禁时段，作为项目算路规则。",
+            "timeRestrictionBasis": f"{GATE_HOURS_RULE_REF}：算路时段不限。",
         },
         "sourceRefs": ["S01", "S02", "S04", TEAM_SOURCE_REF, DEMO_RULE_REF, GATE_HOURS_RULE_REF, AMAP_WALK_REF],
         "unavailableReasonCode": None,
@@ -378,12 +368,12 @@ def trial_connector(nodes, path, origin, gate):
         segment["segmentId"] = f"{connector_id}_{segment['order']:02d}"
     exit_point = make_point(nodes, exit_id, "gate_exit")
     refs = ["S04", "web/data/campus.json", TRIAL_SOURCE_REF]
-    basis = [TRIAL_BASIS, f"出校点采用应用地图所对应的 OSM 路网节点 {exit_id}。"]
+    basis = [f"出校点采用 OSM 路网节点 {exit_id}。"]
     if gate_id == "campus_gate_west":
         basis.append("2026-11-20 高德步行规划至交大兴业北街站 D2 口，项目出校路网点出发约 377 米，西门展示点出发约 316 米。")
         refs.extend(["https://www.amap.com/place/BX10030840", "https://lbs.amap.com/api/webservice/guide/api/direction/"])
     if gate_id == "osm_node_9893305424":
-        basis.append("OSM 历史数据曾标记 locked=yes，现按项目试用规则纳入；现场锁闭时请改走其他校门。")
+        basis.append("OSM 历史标记：locked=yes。")
     return {
         "id": connector_id,
         "originId": origin_id,
@@ -396,19 +386,19 @@ def trial_connector(nodes, path, origin, gate):
         "segments": segments,
         "walkMeters": round(sum(segment["lengthMeters"] for segment in segments), 2),
         "durationSeconds": seconds,
-        "durationBasis": f"按 {WALKING_SPEED_MPS} m/s 估算，各段步行秒数向上取整，总耗时为各段之和。",
+        "durationBasis": DURATION_BASIS,
         "verificationStatus": "PROJECT_ASSUMED_OPEN",
-        "verificationMethod": "项目试用假设与 OSM 步行路网估算",
+        "verificationMethod": "OSM 步行路网估算",
         "verificationBasis": basis,
         "missingEvidence": ["实际人行通行与开放时段"],
         "accessRules": {
             "direction": "OUTBOUND",
             "pedestrianAccess": "ASSUMED_OPEN",
-            "pedestrianAccessBasis": TRIAL_BASIS,
-            "gateOpenHours": "试用按全天开放处理",
+            "pedestrianAccessBasis": GATE_ROUTING_BASIS,
+            "gateOpenHours": "算路时段不限",
             "gateOpenHoursStatus": "PROJECT_ASSUMED_UNRESTRICTED",
             "timeRestrictions": [],
-            "timeRestrictionBasis": TRIAL_BASIS,
+            "timeRestrictionBasis": "算路时段不限。",
         },
         "sourceRefs": refs,
         "unavailableReasonCode": None,
@@ -495,7 +485,7 @@ def main():
         LIBRARY_SEGMENT_DESCRIPTIONS,
         verification_basis=[
             "S04 OSM WGS84：图书馆楼外接入点 osm_node_5167087319，经步行区、校园道路与知行路连接东门。",
-            "S01/S02 总平面图对照建筑与周边路径；演示起点使用楼外路网点，不要求精确门位。",
+            "S01/S02 总平面图用于对照建筑与楼外路径。",
             "东门出校点与 W1-04 campus_gate_east 对齐：osm_node_13469658219。",
             f"{AMAP_WALK_REF}：对转换后的楼外接入点和东门出校点复查，返回 894 米、715 秒，终点接近传入出校点。",
         ],
@@ -506,7 +496,7 @@ def main():
         DORM1_SEGMENT_DESCRIPTIONS,
         verification_basis=[
             "S04 OSM WGS84：天佑斋1号楼外接入点 osm_node_9893299669，经宿舍区通道与知行路连接东门。",
-            "S01/S02 总平面图对照建筑与周边路径；演示起点使用楼外路网点，不要求精确门位。",
+            "S01/S02 总平面图用于对照建筑与楼外路径。",
             "东门出校点与 W1-04 campus_gate_east 对齐：osm_node_13469658219。",
             f"{AMAP_WALK_REF}：对转换后的楼外接入点和东门出校点复查，返回 1830 米、1464 秒，终点接近传入出校点。",
         ],
@@ -527,10 +517,7 @@ def main():
 
     payload = {
         "dataVersion": DATA_VERSION,
-        "description": (
-            "图书馆、天佑斋1号楼按 OSM WGS84 人行路网接入六座校门，耗时按 1.33 m/s 估算。"
-            "东门保留团队确认；其余校门按项目试用假设纳入，实际通行与开放时段以现场为准。"
-        ),
+        "description": f"图书馆和天佑斋1号楼至六座校门的步行接驳，耗时按 {WALKING_SPEED_MPS} m/s 估算。",
         "connectors": connectors,
     }
     OUTPUT_PATH.parent.mkdir(parents=True, exist_ok=True)

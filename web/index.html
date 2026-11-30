@@ -8,7 +8,7 @@
   <script defer src="data/campus.js"></script>
   <script defer src="js/map.js"></script>
   <script defer src="js/route-map.js"></script>
-  <script defer src="js/planner.js?v=latest-departure-5"></script>
+  <script defer src="js/planner.js?v=route-copy-1"></script>
 </head>
 <body>
   <header class="topbar">
@@ -61,7 +61,7 @@
               <button id="departure-now" class="button secondary" type="button">现在</button>
             </div>
           </div>
-          <p id="route-time-hint" class="field-feedback" hidden>请选择最迟到达的日期和时间，再点击「查询最晚出发」。</p>
+          <p id="route-time-hint" class="field-feedback" hidden>请选择最迟到达时间。</p>
           <fieldset id="arrival-preference" class="preference" hidden>
             <legend>出行偏好</legend>
             <div class="segmented">
@@ -144,7 +144,7 @@
             <div class="field">
               <label for="meeting-departure">共同出发时间 <span class="unemphasized">北京时间</span></label>
               <input id="meeting-departure" type="datetime-local" aria-describedby="meeting-departure-hint">
-              <p id="meeting-departure-hint" class="field-feedback">留空时按现在出发试算。</p>
+              <p id="meeting-departure-hint" class="field-feedback">留空表示现在出发。</p>
             </div>
             <button id="meeting-submit" class="button primary full" type="submit">推荐会合地点</button>
           </fieldset>
