@@ -54,11 +54,14 @@
       const visible = segments.filter(segment => section === 'all'
         || (segment.mode === 'CAMPUS_WALK') === (section === 'campus'));
       this.traces = visible.map(segment => ({mode: segment.mode, paths: routePaths(segment)}));
-      const start = segments.find(segment => segment.mode === 'CAMPUS_WALK');
+      const campusStart = segments.find(segment => segment.mode === 'CAMPUS_WALK');
+      const cityStart = section === 'all' && !plan?.gateExitPoint
+        ? plan?.originPoint || segments[0]?.fromPoint : null;
       const last = segments.at(-1);
       const end = plan?.destinationPoint || (last?.mode !== 'CAMPUS_WALK' ? last?.toPoint : null);
       this.markers = [
-        section !== 'city' && location(start?.fromPoint, '校园起点', '#18774f'),
+        section !== 'city' && location(campusStart?.fromPoint || cityStart,
+          campusStart ? '校园起点' : '城市起点', '#18774f'),
         location(plan?.gateExitPoint, '出校点', '#a76116'),
         section !== 'campus' && location(end, '城市终点', '#a13b47')
       ].filter(Boolean);

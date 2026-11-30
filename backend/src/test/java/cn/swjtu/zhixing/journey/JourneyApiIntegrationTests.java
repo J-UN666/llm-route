@@ -5,12 +5,17 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.doReturn;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import cn.swjtu.zhixing.assistant.AssistantProperties;
+import cn.swjtu.zhixing.assistant.ModelToolCall;
+import cn.swjtu.zhixing.assistant.ToolCallingClient;
+import cn.swjtu.zhixing.assistant.ToolCallingResponse;
 import cn.swjtu.zhixing.transit.TransitGeometry;
 import cn.swjtu.zhixing.transit.CoordinateConverter;
 import cn.swjtu.zhixing.transit.TransitLine;
@@ -37,10 +42,13 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -48,6 +56,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
@@ -74,12 +83,14 @@ class JourneyApiIntegrationTests {
              "address":"小河街1号","location":"104.063749,30.657297","navi":{"entr_location":"104.06428,30.656979"}}
             """;
     private static HttpServer placeServer;
+    private static final AtomicBoolean RATE_LIMIT_NEXT_MALL_SEARCH = new AtomicBoolean();
 
     @DynamicPropertySource
     static void services(DynamicPropertyRegistry registry) throws IOException {
         placeServer = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         placeServer.createContext("/v5/place/text", JourneyApiIntegrationTests::mockPlace);
         placeServer.createContext("/v5/place/detail", JourneyApiIntegrationTests::mockPlace);
+        placeServer.createContext("/v5/place/around", JourneyApiIntegrationTests::mockMeetingPlaces);
         placeServer.start();
         registry.add("amap.place-base-url", () -> "http://127.0.0.1:" + placeServer.getAddress().getPort());
         registry.add("amap.web-service-key", () -> "integration-key");
@@ -116,6 +127,43 @@ class JourneyApiIntegrationTests {
         }
     }
 
+    private static void mockMeetingPlaces(HttpExchange exchange) throws IOException {
+        try (exchange) {
+            String query = URLDecoder.decode(exchange.getRequestURI().getRawQuery(), StandardCharsets.UTF_8);
+            if (query.contains("types=060100") && RATE_LIMIT_NEXT_MALL_SEARCH.getAndSet(false)) {
+                byte[] bytes = "{\"status\":\"0\",\"infocode\":\"10021\"}".getBytes(StandardCharsets.UTF_8);
+                exchange.getResponseHeaders().set("Content-Type", "application/json; charset=UTF-8");
+                exchange.sendResponseHeaders(200, bytes.length);
+                exchange.getResponseBody().write(bytes);
+                return;
+            }
+            String pois = query.contains("types=050500") ? meetingPoi("COFFEE", "咖啡厅", "餐饮服务;咖啡厅;咖啡厅")
+                    : query.contains("types=060100") ? meetingPoi("MALL", "购物中心", "购物服务;商场;购物中心")
+                    : query.contains("keywords=火锅") ? """
+                    {"id":"HOTPOTA","name":"甲火锅","cityname":"成都市","type":"餐饮服务;中餐厅;火锅店","location":"104.040,30.700"},
+                    {"id":"HOTPOTB","name":"乙火锅","cityname":"成都市","type":"餐饮服务;中餐厅;火锅店","location":"104.041,30.700"},
+                    {"id":"HOTPOTC","name":"丙火锅","cityname":"成都市","type":"餐饮服务;中餐厅;火锅店","location":"104.042,30.700"},
+                    {"id":"HOTPOTD","name":"丁火锅","cityname":"成都市","type":"餐饮服务;中餐厅;火锅店","location":"104.043,30.700"}
+                    """ : """
+                    {"id":"METROA","name":"测试地铁站","cityname":"成都市","type":"交通设施服务;地铁站;地铁站","location":"104.041,30.700"}
+                    """;
+            byte[] bytes = ("{\"status\":\"1\",\"pois\":[" + pois + "]}").getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().set("Content-Type", "application/json; charset=UTF-8");
+            exchange.sendResponseHeaders(200, bytes.length);
+            exchange.getResponseBody().write(bytes);
+        }
+    }
+
+    private static String meetingPoi(String id, String name, String type) {
+        return """
+                {"id":"%sA","name":"甲%s","cityname":"成都市","type":"%s","location":"104.040,30.700"},
+                {"id":"%sB","name":"乙%s","cityname":"成都市","type":"%s","location":"104.041,30.700"},
+                {"id":"%sC","name":"丙%s","cityname":"成都市","type":"%s","location":"104.042,30.700"},
+                {"id":"%sD","name":"丁%s","cityname":"成都市","type":"%s","location":"104.043,30.700"},
+                {"id":"OTHER","name":"非目标类别","cityname":"成都市","type":"生活服务;其他","location":"104.044,30.700"}
+                """.formatted(id, name, type, id, name, type, id, name, type, id, name, type);
+    }
+
     @Autowired
     private MockMvc mockMvc;
 
@@ -124,6 +172,12 @@ class JourneyApiIntegrationTests {
 
     @MockitoBean
     private TransitProvider transitProvider;
+
+    @MockitoBean
+    private ToolCallingClient assistantModel;
+
+    @MockitoSpyBean
+    private AssistantProperties assistantProperties;
 
     @BeforeEach
     void stubProviderWithRecordedAmapPlan() {
@@ -489,6 +543,185 @@ class JourneyApiIntegrationTests {
         assertThat(result.path("warnings").toString()).contains("西门", "实际通行以现场为准");
     }
 
+    @Test
+    void meetingFiltersBothSidesBeforeChoosingTheFastestMetroRoutes() throws Exception {
+        TransitPlan bus = cityPlan("bus", "BUS", 400, 200, 0);
+        TransitPlan shuttle = meetingCandidate("地铁接驳线", "普通公交线路", 500, 4_000);
+        TransitPlan secondBus = cityPlan("another-bus", "BUS", 600, 300, 0);
+        TransitPlan campusMetro = meetingCandidate("地铁2号线", "地铁线路", 2_100, 19_000);
+        TransitPlan cityMetro = meetingCandidate("地铁2号线", "地铁线路", 1_500, 12_000);
+        stubProviderPlansByGate(point -> {
+            if (EXIT_POINT.equals(point.pointId())) {
+                return List.of(bus, shuttle, secondBus, campusMetro);
+            }
+            return "osm_node_5616916019".equals(point.pointId())
+                    ? List.of(bus, shuttle, secondBus, cityMetro) : List.of();
+        });
+
+        JsonNode reply = postMeeting();
+        assertThat(reply.path("status").asText()).isEqualTo("SUCCEEDED");
+        JsonNode campusPlan = reply.path("campusPlan");
+        JsonNode cityPlan = reply.path("cityPlan");
+        assertThat(campusPlan.path("gateId").asText()).isEqualTo("campus_gate_east");
+        assertThat(campusPlan.path("segments").get(0).path("mode").asText()).isEqualTo("CAMPUS_WALK");
+        assertThat(lineIds(List.of(campusPlan, cityPlan))).containsExactly(
+                List.of("地铁2号线"), List.of("地铁2号线"));
+        assertThat(campusPlan.path("totalDurationSeconds").asInt()).isEqualTo(2_815);
+        assertThat(cityPlan.path("totalDurationSeconds").asInt()).isEqualTo(1_555);
+        assertThat(reply.path("durationDifferenceSeconds").asInt()).isEqualTo(1_260);
+        assertThat(reply.path("distanceDifferenceMeters").decimalValue()).isEqualByComparingTo("7879.07");
+
+        JsonNode normalJourney = postJourney(requestBody(LIBRARY, "C02", DEPARTURE, "RECOMMENDED"));
+        assertThat(lineIds(normalJourney.path("plans")).getFirst()).containsExactly("bus");
+    }
+
+    @Test
+    void meetingOmitsDifferencesWhenOnlyOneSideHasATimedMetroRoute() throws Exception {
+        TransitPlan timed = meetingCandidate("地铁2号线", "地铁线路", 1_500, 12_000);
+        TransitPlan untimed = meetingCandidate("地铁6号线", "地铁线路", null, 9_000);
+        TransitPlan bus = cityPlan("bus", "BUS", 600, 300, 0);
+        stubProviderPlansByGate(point -> "osm_node_5616916019".equals(point.pointId())
+                ? List.of(timed) : List.of(bus, untimed));
+
+        JsonNode reply = postMeeting();
+        assertThat(reply.path("status").asText()).isEqualTo("PARTIAL");
+        assertThat(reply.path("campusPlan").isNull()).isTrue();
+        assertThat(reply.path("cityPlan").path("totalDurationSeconds").asInt()).isEqualTo(1_555);
+        assertThat(reply.path("durationDifferenceSeconds").isNull()).isTrue();
+        assertThat(reply.path("distanceDifferenceMeters").isNull()).isTrue();
+        assertThat(reply.path("warnings").toString()).contains("校园起点");
+
+        stubProviderPlansByGate(point -> List.of(bus, untimed));
+        JsonNode noRoute = postMeeting();
+        assertThat(noRoute.path("status").asText()).isEqualTo("NO_ROUTE");
+        assertThat(noRoute.path("warnings").toString()).contains("校园起点", "城市起点");
+    }
+
+    @Test
+    void recommendsBalancedRestaurantsInArrivalOrderAndReusesTheCampusGate() throws Exception {
+        stubRestaurantRoutes(false);
+        JsonNode reply = postRestaurantRecommendations();
+        assertThat(reply.path("status").asText()).isEqualTo("SUCCEEDED");
+        List<JsonNode> recommendations = reply.path("restaurants").valueStream().toList();
+        assertThat(recommendations).extracting(item -> item.path("restaurant").path("id").asText())
+                .containsExactly("amap:HOTPOTA", "amap:HOTPOTB");
+        assertThat(recommendations).extracting(item -> item.path("durationDifferenceSeconds").asInt())
+                .containsExactly(120, 110);
+        assertThat(recommendations).extracting(item -> item.path("campusPlan").path("gateId").asText())
+                .containsOnly("campus_gate_east");
+        assertThat(recommendations).allSatisfy(item -> {
+            assertThat(item.path("withinTarget").asBoolean()).isTrue();
+            assertThat(item.path("cityPlan").path("departureTime"))
+                    .isEqualTo(item.path("campusPlan").path("departureTime"));
+            assertThat(item.path("cityPlan").path("destinationId"))
+                    .isEqualTo(item.path("campusPlan").path("destinationId"));
+        });
+        verify(transitProvider, times(GATE_COUNT + 8)).search(any(), any(), any(), any());
+    }
+
+    @Test
+    void recommendsClosestGapWhenNoRestaurantMeetsTheTarget() throws Exception {
+        stubRestaurantRoutes(true);
+        JsonNode reply = postRestaurantRecommendations();
+        assertThat(reply.path("status").asText()).isEqualTo("BEST_EFFORT");
+        assertThat(reply.path("restaurants").size()).isEqualTo(1);
+        assertThat(reply.path("restaurants").get(0).path("restaurant").path("id").asText())
+                .isEqualTo("amap:HOTPOTC");
+        assertThat(reply.path("restaurants").get(0).path("withinTarget").asBoolean()).isFalse();
+    }
+
+    @ParameterizedTest
+    @CsvSource({"COFFEE,咖啡厅,咖啡馆", "MALL,购物中心,商场"})
+    void assistantReturnsThreeBalancedPlacesInTheRequestedCategory(String category, String name, String keyword)
+            throws Exception {
+        stubRestaurantRoutes(false);
+        if ("MALL".equals(category)) {
+            RATE_LIMIT_NEXT_MALL_SEARCH.set(true);
+        }
+        doReturn(true).when(assistantProperties).isConfigured();
+        when(assistantModel.complete(any())).thenReturn(new ToolCallingResponse(null, List.of(
+                new ModelToolCall("meeting-1", "recommend_meeting", """
+                        {"campusOrigin":"图书馆","cityOrigin":"成都东客站","category":"%s"}
+                        """.formatted(category)))));
+        String message = "我在图书馆，对方从成都东客站出发，找个" + keyword + "见面，路上时间差不多";
+        MvcResult result = mockMvc.perform(post("/api/assistant/query")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("message", message))))
+                .andExpect(status().isOk()).andReturn();
+        JsonNode reply = objectMapper.readTree(result.getResponse().getContentAsString());
+        assertThat(reply.path("status").asText()).isEqualTo("SUCCEEDED");
+        assertThat(reply.path("answer").asText()).contains("甲" + name, "乙" + name, "丙" + name)
+                .doesNotContain("丁" + name, "非目标类别");
+        assertThat(reply.path("meeting").path("category").asText()).isEqualTo(category);
+        assertThat(reply.path("meeting").path("restaurants").valueStream().toList()).allSatisfy(item -> {
+            assertThat(item.path("durationDifferenceSeconds").asInt()).isLessThanOrEqualTo(600);
+            assertThat(item.path("campusPlan").path("segments").toString()).contains("\"mode\":\"METRO\"");
+            assertThat(item.path("cityPlan").path("segments").toString()).contains("\"mode\":\"METRO\"");
+        }).hasSize(3);
+    }
+
+    private void stubRestaurantRoutes(boolean longGap) {
+        when(transitProvider.search(any(TransitPoint.class), any(TransitPoint.class),
+                any(OffsetDateTime.class), any(TransitPreference.class))).thenAnswer(invocation -> {
+            TransitPoint origin = invocation.getArgument(0);
+            TransitPoint destination = invocation.getArgument(1);
+            OffsetDateTime departure = invocation.getArgument(2);
+            OffsetDateTime rounded = departure.truncatedTo(ChronoUnit.MINUTES).plusMinutes(1);
+            int wait = (int) (rounded.toEpochSecond() - departure.toEpochSecond());
+            boolean campusGate = EXIT_POINT.equals(origin.pointId());
+            List<TransitPlan> plans = List.of();
+            String target = destination.pointId();
+            if (campusGate || ("osm_node_5616916019".equals(origin.pointId()) && !target.contains("HOTPOTD"))) {
+                int duration;
+                if (target.contains("COFFEE") || target.contains("MALL")) {
+                    duration = (campusGate ? 1_000 : 1_550) + 20 * (target.charAt(target.length() - 1) - 'A');
+                } else if (target.contains("OTHER")) {
+                    duration = campusGate ? 500 : 1_100;
+                } else {
+                    duration = target.contains("HOTPOTA") ? (campusGate ? 600 : longGap ? 20 : 1_140)
+                            : target.contains("HOTPOTB") ? (campusGate ? 800 : longGap ? 20 : 1_350)
+                            : target.contains("HOTPOTC") ? (campusGate ? 400 : 200)
+                            : target.contains("HOTPOTD") ? 620 : 3_600;
+                }
+                plans = List.of(meetingCandidate("地铁2号线", "地铁线路", duration, 10_000));
+            }
+            return new TransitSearchResult("AMAP", departure, departure, rounded, wait,
+                    plans.isEmpty() ? TransitStatus.NO_ROUTE : TransitStatus.OK, plans);
+        });
+    }
+
+    private JsonNode postRestaurantRecommendations() throws Exception {
+        MvcResult result = mockMvc.perform(post("/api/decision-making/recommend")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"campusOriginId":"%s","cityOriginId":"C03","departureTime":"%s"}
+                                """.formatted(LIBRARY, DEPARTURE)))
+                .andExpect(status().isOk())
+                .andReturn();
+        return objectMapper.readTree(result.getResponse().getContentAsString());
+    }
+
+    private static TransitPlan meetingCandidate(String lineName, String lineType, Integer duration, int distance) {
+        TransitLine line = new TransitLine(lineName, lineName, lineType, null, "上车站",
+                "下车站", null, null, null, "TEST_AMAP");
+        TransitSegment walk = new TransitSegment("WALK", 120, 180, null, null, List.of(), null, "TEST_AMAP");
+        TransitSegment ride = new TransitSegment("SUBWAY", null, null, "上车站", "下车站",
+                List.of(line), null, "TEST_AMAP");
+        return new TransitPlan(duration, 180, 0, null, List.of(walk, ride), "TEST_AMAP", distance);
+    }
+
+    private JsonNode postMeeting() throws Exception {
+        MvcResult result = mockMvc.perform(post("/api/decision-making/compare")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"campusOriginId":"%s","cityOriginId":"C03","destinationId":"C02",
+                                 "departureTime":"2026-11-16T09:00:05+08:00"}
+                                """.formatted(LIBRARY)))
+                .andExpect(status().isOk())
+                .andReturn();
+        return objectMapper.readTree(result.getResponse().getContentAsString());
+    }
+
     /**
      * W1-13 验收 C：模型配置缺失时 assistant 接口返回 MODEL_NOT_CONFIGURED，
      * 普通行程查询仍按原链路独立工作，不受模型失败影响。
@@ -548,7 +781,7 @@ class JourneyApiIntegrationTests {
     }
 
     /** 每条方案按分段顺序列出实际乘车线路 ID，用于区分不同乘车序列。 */
-    private static List<List<String>> lineIds(JsonNode plans) {
+    private static List<List<String>> lineIds(Iterable<JsonNode> plans) {
         List<List<String>> result = new ArrayList<>();
         for (JsonNode plan : plans) {
             List<String> ids = new ArrayList<>();

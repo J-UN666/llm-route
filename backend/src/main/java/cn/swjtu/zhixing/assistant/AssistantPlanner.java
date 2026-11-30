@@ -14,6 +14,7 @@ import cn.swjtu.zhixing.journey.JourneyPlan;
 import cn.swjtu.zhixing.journey.JourneyRequest;
 import cn.swjtu.zhixing.journey.JourneyResponse;
 import cn.swjtu.zhixing.journey.JourneyStatus;
+import cn.swjtu.zhixing.journey.MeetingRestaurantService;
 import cn.swjtu.zhixing.serviceconfig.PersonalServices.Credentials;
 import cn.swjtu.zhixing.transit.TransitPreference;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -55,8 +56,14 @@ class AssistantPlanner {
     private static final DateTimeFormatter DISPLAY_TIME = DateTimeFormatter.ofPattern("M月d日 HH:mm");
 
     private static final String SYSTEM_PROMPT = """
-            你是交大智行问路助手。只支持从西南交大犀浦校区内部前往成都市区，路线由 Java 工具计算。
-            读取此轮用户输入和服务器给出的已确认条件，已确认条件默认保留。
+            你是交大智行出行助手。支持从犀浦校区前往成都的普通问路，以及一人从校内、一人从成都城内出发的会合推荐。
+            用户想找双方耗时相近的会合地点时，只调用 recommend_meeting，不调用 search_places 或 plan_journey。
+            会合工具直接接收两人实际说过的起点名称和地点类别。火锅店为 HOT_POT，咖啡馆、咖啡厅为 COFFEE，
+            商场、购物中心为 MALL。不确定起点、类别或用户只说了当前位置时，省略该字段，不能代猜。
+            会合任务中的补信息、修改类别或重查继续调用 recommend_meeting，只传本轮给出或修改的字段。
+            用户明确改为单人问路时使用普通问路流程。仅提到「去某家咖啡馆」等确定目的地不代表会合推荐。
+            会合与普通问路都用带时区的 departureTime、departNow 和 departureUnclear 表达出发时间。
+            普通问路按以下规则处理，读取服务器给出的已确认条件，已确认条件默认保留。
             对用户明确新增或修改的地点，先分别调用 search_places（起点 CAMPUS，终点 CITY）。
             只搜索用户实际说过的地点，用地点短语搜索，不搜索完整问句，不代猜地点。
             若用户补充地点，使用服务器待确认字段判断其起点或终点身份。
@@ -151,8 +158,10 @@ class AssistantPlanner {
         private String destinationId;
         private OffsetDateTime departureTime;
         private TransitPreference preference;
+        private MeetingConditions meetingConditions;
         private String userText;
         private JourneyResponse journey;
+        private MeetingRestaurantService.Reply meeting;
         private AssistantError journeyError;
         private OffsetDateTime startedAt;
         private String campusDataVersion;
@@ -167,6 +176,7 @@ class AssistantPlanner {
             destinationId = conditions.destinationId();
             departureTime = conditions.departureTime();
             preference = conditions.preference();
+            meetingConditions = conditions.meeting();
             initial.clarifications().forEach(item -> pending.put(item.field(), item));
             userText = query.message();
         }
@@ -174,16 +184,20 @@ class AssistantPlanner {
         Result run() {
             if (query.confirmation() != null) {
                 confirm();
-                plan(new AssistantTools.Plan(null, null, null, null, false, false, false, false));
+                if (meetingConditions == null) {
+                    plan(new AssistantTools.Plan(null, null, null, null, false, false, false, false));
+                } else {
+                    recommendMeeting(AssistantTools.Meeting.KEEP);
+                }
             } else {
                 converse();
             }
             List<Clarification> clarifications = clarifications();
             String journeyId = journey != null ? journey.requestId()
-                    : journeyError == null ? null : journeyError.requestId();
+                    : journeyError == null || meetingConditions != null ? null : journeyError.requestId();
             Reply reply = new Reply(1, requestId, status(), answer(clarifications), conditions(),
                     clarifications, List.copyOf(trace), journey, journeyId, journeyError,
-                    query.conversationId(), acceptedVersion);
+                    query.conversationId(), acceptedVersion, meeting);
             return new Result(reply, userText, startedAt, campusDataVersion);
         }
 
@@ -233,7 +247,7 @@ class AssistantPlanner {
                     arguments.add(tools.parse(call, requestId));
                 }
                 List<Integer> planCalls = IntStream.range(0, calls.size()).boxed()
-                        .filter(index -> arguments.get(index) instanceof AssistantTools.Plan).toList();
+                        .filter(index -> arguments.get(index) instanceof AssistantTools.RouteAction).toList();
                 if (planCalls.size() > 1) {
                     throw protocolError("每次问路只允许调用一次路线工具");
                 }
@@ -242,7 +256,7 @@ class AssistantPlanner {
                 // place before the plan runs and bind every response to its original call ID.
                 Map<String, String> results = new HashMap<>();
                 for (int index = 0; index < calls.size(); index++) {
-                    if (!(arguments.get(index) instanceof AssistantTools.Plan)) {
+                    if (!(arguments.get(index) instanceof AssistantTools.RouteAction)) {
                         executeAndCollect(calls.get(index), arguments.get(index), results);
                     }
                 }
@@ -278,7 +292,10 @@ class AssistantPlanner {
                     List<Candidate> candidates = matches.stream()
                             .sorted(Comparator.comparing(Candidate::routingReady).reversed())
                             .limit(AssistantTools.MAX_CANDIDATES).toList();
-                    String status = resolveSearch(search, candidates, matches.size());
+                    String status = search.scope() == PlaceKind.GATE
+                            ? (candidates.isEmpty() ? Reason.NO_MATCH.name() : "MATCHED")
+                            : resolveSearch(search.scope() == PlaceKind.CAMPUS ? Field.ORIGIN : Field.DESTINATION,
+                                    candidates, matches.size());
                     trace.add(new Trace(call.callId(), call.name(), status, null, null));
                     yield Map.of("status", status, "candidates", candidates, "totalMatches", matches.size());
                 }
@@ -300,6 +317,17 @@ class AssistantPlanner {
                     }
                     yield journeyError == null ? clarifications() : journeyError;
                 }
+                case AssistantTools.Meeting argsMeeting -> {
+                    recommendMeeting(argsMeeting);
+                    String code = journeyError != null ? journeyError.code()
+                            : meeting != null ? meeting.status().name() : status().name();
+                    trace.add(new Trace(call.callId(), call.name(), code, null, null));
+                    if (meeting != null) {
+                        yield Map.of("status", code, "requestId", meeting.requestId(),
+                                "recommendationCount", meeting.restaurants().size());
+                    }
+                    yield journeyError == null ? clarifications() : journeyError;
+                }
             };
         }
 
@@ -315,11 +343,7 @@ class AssistantPlanner {
             }
         }
 
-        private String resolveSearch(AssistantTools.Search search, List<Candidate> candidates, int totalMatches) {
-            if (search.scope() == PlaceKind.GATE) {
-                return candidates.isEmpty() ? Reason.NO_MATCH.name() : "MATCHED";
-            }
-            Field field = search.scope() == PlaceKind.CAMPUS ? Field.ORIGIN : Field.DESTINATION;
+        private String resolveSearch(Field field, List<Candidate> candidates, int totalMatches) {
             setPlace(field, null);
             if (candidates.isEmpty()) {
                 pending.put(field, Clarification.ask(field, Reason.NO_MATCH,
@@ -371,6 +395,10 @@ class AssistantPlanner {
         }
 
         private void plan(AssistantTools.Plan args) {
+            if (meetingConditions != null) {
+                meetingConditions = null;
+                pending.keySet().removeIf(Field::isMeeting);
+            }
             if (args.originId() != null && !args.originId().equals(originId)
                     || args.destinationId() != null && !args.destinationId().equals(destinationId)) {
                 throw failure(HttpStatus.UNPROCESSABLE_ENTITY, AssistantErrorCodes.INVALID_TOOL_ARGUMENTS,
@@ -402,6 +430,62 @@ class AssistantPlanner {
                         ex.retryable() && !"PROVIDER_NOT_CONFIGURED".equals(code));
                 campusDataVersion = tools.campusDataVersion();
             }
+        }
+
+        private void recommendMeeting(AssistantTools.Meeting args) {
+            if (meetingConditions == null) {
+                meetingConditions = MeetingConditions.EMPTY;
+                pending.clear();
+            }
+            if (args.category() != null) {
+                meetingConditions = meetingConditions.withCategory(args.category());
+                pending.remove(Field.MEETING_CATEGORY);
+            }
+            updateMeetingDeparture(args);
+            findMeetingPlace(Field.MEETING_CAMPUS_ORIGIN, args.campusOrigin());
+            findMeetingPlace(Field.MEETING_CITY_ORIGIN, args.cityOrigin());
+            if (!clarifications().isEmpty()) {
+                return;
+            }
+            OffsetDateTime departure = meetingConditions.departureTime() == null
+                    ? nextMinute() : meetingConditions.departureTime();
+            checkInterrupted();
+            try {
+                meeting = tools.recommendMeeting(new MeetingRestaurantService.Request(meetingConditions.campusOriginId(),
+                        meetingConditions.cityOriginId(), departure.toString(), meetingConditions.category()), credentials);
+            } catch (JourneyApiException ex) {
+                journeyError = new AssistantError(ex.requestId(), ex.causeCode(), ex.getMessage(),
+                        ex.retryable() && !"PROVIDER_NOT_CONFIGURED".equals(ex.causeCode()));
+            }
+        }
+
+        private void updateMeetingDeparture(AssistantTools.Meeting args) {
+            Field field = Field.MEETING_DEPARTURE_TIME;
+            if (args.departureUnclear()) {
+                meetingConditions = meetingConditions.withDeparture(null);
+                pending.put(field, Clarification.ask(field, Reason.DEPARTURE_REQUIRED,
+                        "请告诉我两人一起出发的日期和时间，也可以说“现在出发”。"));
+            } else if (args.departNow() || args.departureTime() != null) {
+                meetingConditions = meetingConditions.withDeparture(args.departNow() ? null
+                        : args.departureTime().atZoneSameInstant(BEIJING).toOffsetDateTime());
+                pending.remove(field);
+            }
+            OffsetDateTime departure = meetingConditions.departureTime();
+            if (departure != null && !departure.isAfter(now())) {
+                pending.put(field, Clarification.ask(field, Reason.DEPARTURE_EXPIRED,
+                        "会合出发时间已过，请告诉我新的出发时间，也可以说“现在出发”。"));
+            }
+        }
+
+        private void findMeetingPlace(Field field, String keyword) {
+            if (keyword != null) {
+                List<Candidate> matches = tools.search(new AssistantTools.Search(keyword, kind(field)), credentials)
+                        .stream().map(AssistantPlanner::candidate)
+                        .sorted(Comparator.comparing(Candidate::routingReady).reversed()).toList();
+                resolveSearch(field, matches.stream().limit(AssistantTools.MAX_CANDIDATES).toList(), matches.size());
+            }
+            verifyPlace(field, field == Field.MEETING_CAMPUS_ORIGIN
+                    ? meetingConditions.campusOriginId() : meetingConditions.cityOriginId());
         }
 
         private void updateOptions(AssistantTools.Plan args) {
@@ -463,19 +547,39 @@ class AssistantPlanner {
         }
 
         private void setPlace(Field field, String id) {
-            if (field == Field.ORIGIN) {
-                originId = id;
-            } else {
-                destinationId = id;
+            switch (field) {
+                case ORIGIN -> originId = id;
+                case DESTINATION -> destinationId = id;
+                case MEETING_CAMPUS_ORIGIN -> meetingConditions = new MeetingConditions(id,
+                        meetingConditions.cityOriginId(), meetingConditions.category(), meetingConditions.departureTime());
+                case MEETING_CITY_ORIGIN -> meetingConditions = new MeetingConditions(meetingConditions.campusOriginId(),
+                        id, meetingConditions.category(), meetingConditions.departureTime());
+                default -> throw new IllegalArgumentException("字段不是地点：" + field);
             }
         }
 
         private Conditions conditions() {
-            return new Conditions(originId, destinationId, departureTime, preference);
+            return new Conditions(originId, destinationId, departureTime, preference, meetingConditions);
         }
 
         private List<Clarification> clarifications() {
             Map<Field, Clarification> result = new EnumMap<>(pending);
+            if (meetingConditions != null) {
+                result.keySet().removeIf(field -> !field.isMeeting());
+                if (meetingConditions.campusOriginId() == null) {
+                    result.putIfAbsent(Field.MEETING_CAMPUS_ORIGIN, Clarification.ask(Field.MEETING_CAMPUS_ORIGIN,
+                            Reason.MISSING_ORIGIN, "请告诉我其中一位从犀浦校区哪里出发。"));
+                }
+                if (meetingConditions.cityOriginId() == null) {
+                    result.putIfAbsent(Field.MEETING_CITY_ORIGIN, Clarification.ask(Field.MEETING_CITY_ORIGIN,
+                            Reason.MISSING_ORIGIN, "请告诉我另一位在成都市内的出发地点。"));
+                }
+                if (meetingConditions.category() == null) {
+                    result.putIfAbsent(Field.MEETING_CATEGORY, Clarification.ask(Field.MEETING_CATEGORY,
+                            Reason.MISSING_MEETING_CATEGORY, "你们想在火锅店、咖啡馆还是商场会合？"));
+                }
+                return List.copyOf(result.values());
+            }
             if (originId == null) {
                 result.putIfAbsent(Field.ORIGIN, Clarification.ask(Field.ORIGIN, Reason.MISSING_ORIGIN,
                         "请告诉我你从犀浦校区哪里出发。"));
@@ -488,6 +592,9 @@ class AssistantPlanner {
         }
 
         private Status status() {
+            if (meeting != null) {
+                return meeting.restaurants().isEmpty() ? Status.NO_ROUTE : Status.SUCCEEDED;
+            }
             if (journey != null) {
                 return journey.status() == JourneyStatus.SUCCEEDED ? Status.SUCCEEDED : Status.NO_ROUTE;
             }
@@ -503,6 +610,9 @@ class AssistantPlanner {
             }
             if (journeyError != null) {
                 return journeyError.message();
+            }
+            if (meeting != null) {
+                return meetingAnswer(meeting);
             }
             String conditions = "北京时间 " + DISPLAY_TIME.format(departureTime) + " 出发，" + preferenceLabel(preference);
             if (journey.status() == JourneyStatus.NO_ROUTE) {
@@ -547,11 +657,46 @@ class AssistantPlanner {
     }
 
     private static PlaceKind kind(Field field) {
-        return field == Field.ORIGIN ? PlaceKind.CAMPUS : PlaceKind.CITY;
+        return field == Field.ORIGIN || field == Field.MEETING_CAMPUS_ORIGIN ? PlaceKind.CAMPUS : PlaceKind.CITY;
     }
 
     private static String label(Field field) {
-        return field == Field.ORIGIN ? "校园起点" : "城市终点";
+        return switch (field) {
+            case ORIGIN, MEETING_CAMPUS_ORIGIN -> "校园起点";
+            case MEETING_CITY_ORIGIN -> "城市起点";
+            default -> "城市终点";
+        };
+    }
+
+    private static String meetingAnswer(MeetingRestaurantService.Reply reply) {
+        String label = reply.category().label();
+        String head = switch (reply.status()) {
+            case SUCCEEDED -> "查到 " + reply.restaurants().size() + " 处可会合的" + label + "。";
+            case BEST_EFFORT -> "本次没有找到双方耗时差在 10 分钟以内的" + label + "。以下是耗时差最小的一处。";
+            case NO_CANDIDATES -> "本次搜索的地铁站周边没有找到可算路的" + label + "。";
+            case NO_ROUTES -> "候选" + label + "中没有找到双方都可达的地铁加步行路线。";
+        };
+        if (reply.restaurants().isEmpty()) {
+            return head;
+        }
+        List<String> lines = new ArrayList<>();
+        lines.add("北京时间 " + DISPLAY_TIME.format(reply.departureTime()) + " 同时出发，按地铁加步行估算。" + head);
+        for (int i = 0; i < reply.restaurants().size(); i++) {
+            var option = reply.restaurants().get(i);
+            String address = option.restaurant().address();
+            lines.add((i + 1) + ". " + option.restaurant().name()
+                    + (address == null || address.isBlank() ? "" : "（" + address + "）")
+                    + "\n校园出发 " + meetingDuration(option.campusPlan().totalDurationSeconds())
+                    + "，城市出发 " + meetingDuration(option.cityPlan().totalDurationSeconds())
+                    + "，相差 " + meetingDuration(option.durationDifferenceSeconds()) + "。");
+        }
+        return String.join("\n\n", lines);
+    }
+
+    private static String meetingDuration(int seconds) {
+        int minutes = seconds / 60;
+        int remainder = seconds % 60;
+        return remainder == 0 ? minutes + " 分钟" : minutes + " 分 " + remainder + " 秒";
     }
 
     private static Candidate candidate(PlaceCandidate place) {

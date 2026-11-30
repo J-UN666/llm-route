@@ -2,12 +2,15 @@ package cn.swjtu.zhixing.campus;
 
 import cn.swjtu.zhixing.serviceconfig.PersonalServices.Credentials;
 import cn.swjtu.zhixing.transit.AmapProperties;
+import cn.swjtu.zhixing.transit.CoordinateConverter;
+import cn.swjtu.zhixing.transit.TransitPoint;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.net.http.HttpClient;
 import java.net.http.HttpTimeoutException;
 import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
@@ -54,8 +57,21 @@ class AmapCityPlaces {
             throw new OnlinePlaceException(HttpStatus.BAD_REQUEST,
                     "INVALID_PARAMETER", "地点关键词最多 80 个字符", false);
         }
-        JsonNode pois = request("/v5/place/text?keywords={value}&region={city}&city_limit=true"
-                + "&show_fields=navi&page_size=12&key={key}", keyword, credentials);
+        return candidates(request("/v5/place/text?keywords={value}&region={city}&city_limit=true"
+                + "&show_fields=navi&page_size=12&key={key}", Map.of("value", keyword, "city", CITY), credentials));
+    }
+
+    List<PlaceCandidate> searchAround(TransitPoint center, String keyword, String types, int radius,
+                                      Credentials credentials) {
+        TransitPoint location = CoordinateConverter.toGcj02(center);
+        String coordinates = String.format(Locale.ROOT, "%.6f,%.6f", location.longitude(), location.latitude());
+        String keywordQuery = keyword.isBlank() ? "" : "&keywords={keyword}";
+        return candidates(request("/v5/place/around?location={location}&types={types}" + keywordQuery
+                        + "&radius={radius}&sortrule=distance&show_fields=navi&page_size=12&key={key}",
+                Map.of("location", coordinates, "keyword", keyword, "types", types, "radius", radius), credentials));
+    }
+
+    private static List<PlaceCandidate> candidates(JsonNode pois) {
         Map<String, PlaceCandidate> candidates = new LinkedHashMap<>();
         for (JsonNode poi : pois) {
             PlaceCandidate candidate = toCandidate(poi);
@@ -69,7 +85,8 @@ class AmapCityPlaces {
     PlaceCandidate getById(String id, Credentials credentials) {
         String poiId = id.substring(ID_PREFIX.length());
         if (POI_ID.matcher(poiId).matches()) {
-            JsonNode pois = request("/v5/place/detail?id={value}&show_fields=navi&key={key}", poiId, credentials);
+            JsonNode pois = request("/v5/place/detail?id={value}&show_fields=navi&key={key}",
+                    Map.of("value", poiId), credentials);
             for (JsonNode poi : pois) {
                 PlaceCandidate candidate = toCandidate(poi);
                 if (candidate != null && id.equals(candidate.id())) {
@@ -80,7 +97,7 @@ class AmapCityPlaces {
         throw new PlaceNotFoundException(id);
     }
 
-    private JsonNode request(String uri, String value, Credentials credentials) {
+    private JsonNode request(String uri, Map<String, ?> parameters, Credentials credentials) {
         String key = credentials == null ? properties.getWebServiceKey() : credentials.amapKey();
         if (key == null || key.isBlank()) {
             throw new OnlinePlaceException(HttpStatus.SERVICE_UNAVAILABLE, "PLACE_SEARCH_NOT_CONFIGURED",
@@ -88,7 +105,9 @@ class AmapCityPlaces {
         }
         JsonNode response;
         try {
-            response = client.get().uri(uri, Map.of("value", value, "city", CITY, "key", key))
+            Map<String, Object> variables = new LinkedHashMap<>(parameters);
+            variables.put("key", key);
+            response = client.get().uri(uri, variables)
                     .retrieve().body(JsonNode.class);
         } catch (ResourceAccessException error) {
             if (error.contains(HttpTimeoutException.class) || error.contains(java.net.SocketTimeoutException.class)) {

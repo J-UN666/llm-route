@@ -56,6 +56,26 @@
 
 `TransitProvider` 隔离高德 DTO、坐标转换、超时与错误解析。后续模型工具应复用 `JourneyService`，不要另写组合算法。
 
+## 双人会合地点推荐
+
+`POST /api/decision-making/recommend` 根据校园和城市两个起点搜索地铁站周边的会合地点。
+
+```json
+{
+  "campusOriginId": "osm_way_1098786977",
+  "cityOriginId": "C03",
+  "category": "COFFEE"
+}
+```
+
+`category` 支持 `HOT_POT`（火锅店）、`COFFEE`（咖啡馆）和 `MALL`（商场），省略则查火锅店。可选 `departureTime` 接受带 UTC 偏移量的 ISO-8601 时间，省略时使用请求时刻。双方共用同一出发时间。可通过 `X-Service-Token` 使用个人高德配置。
+
+响应带 `category`。每个 `restaurants` 条目携带地点 `restaurant`、`campusPlan`、`cityPlan`、双方耗时差 `durationDifferenceSeconds` 和到齐用时 `latestArrivalSeconds`，时间单位为秒。双方都查到地铁加步行方案时才比较耗时。
+
+- `SUCCEEDED` 返回最多三处耗时差不超过 600 秒的地点，优先选择更早到齐的地点。
+- `BEST_EFFORT` 返回已比较候选中耗时差最小的一家，`withinTarget` 为 `false`。
+- `NO_CANDIDATES` 表示搜索范围内未找到可算路的地点，`NO_ROUTES` 表示候选中未查到双方都可达的路线。
+
 ## 模型工具自检
 
 `POST /api/assistant/tool-check`
@@ -69,6 +89,8 @@
 自检独立于问路和会话。模型配置缺失 503、工具非法 422、上游/协议异常 502、超时 504；模型失败不影响普通查询。
 
 ## 自然语言问路
+
+会合请求示例为「我从图书馆出发，对方从成都东客站出发，推荐地铁加步行时间相近的三家咖啡馆」。助手调用 `recommend_meeting`，在 `answer` 列出推荐地点、双方耗时和耗时差，并在 `meeting` 返回与推荐接口相同的结构化结果。会话模式保存两人的起点和类别，可接着说「改成商场」。网页在会话数据库不可用时可用单轮查询，需在同一条消息给齐条件。
 
 `POST /api/assistant/query` 接受以下两种请求。
 

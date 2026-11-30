@@ -14,12 +14,15 @@
   const routeMap = new window.RouteMap(byId('route-map'), byId('map-status'));
   const chatSessionKey = 'zhixing.web.conversation.v1';
   const defaultMapSection = 'campus';
-  const views = {form: {}, chat: {}};
+  const views = {form: {}, chat: {}, meeting: {}};
   const labels = {CAMPUS_WALK: '校内步行', WALK: '步行', BUS: '公交', METRO: '地铁',
     SUBWAY: '地铁', RAILWAY: '铁路', TAXI: '出租车'};
   const formatDeparture = new Intl.DateTimeFormat('sv-SE', {timeZone: 'Asia/Shanghai',
     year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'});
+  const formatArrival = new Intl.DateTimeFormat('zh-CN', {timeZone: 'Asia/Shanghai',
+    month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'});
   let mode = 'form';
+  let assistantView = 'chat';
   let serviceToken = null;
   let serviceInfo = null;
   let personalMode = false;
@@ -246,11 +249,18 @@
 
   const origin = placePicker('origin', 'CAMPUS');
   const destination = placePicker('destination', 'CITY');
+  const campusMeetingOrigin = placePicker('meeting-campus-origin', 'CAMPUS');
+  const cityMeetingOrigin = placePicker('meeting-city-origin', 'CITY');
+  const meetingDestination = placePicker('meeting-destination', 'CITY');
 
-  function setDepartureNow() {
+  function nextDeparture() {
     const nextMinute = new Date(Math.ceil((Date.now() + 1000) / 60000) * 60000);
     const parts = Object.fromEntries(formatDeparture.formatToParts(nextMinute).map(part => [part.type, part.value]));
-    byId('departure').value = `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}`;
+    return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}`;
+  }
+
+  function setDepartureNow() {
+    byId('departure').value = nextDeparture();
   }
   setDepartureNow();
   byId('departure-now').addEventListener('click', setDepartureNow);
@@ -265,17 +275,23 @@
   }
 
   function showJourney(target, journey) {
-    Object.assign(views[target], {journey, selected: 0, section: defaultMapSection});
+    Object.assign(views[target], {journey, meeting: null, selected: 0, section: defaultMapSection});
     if (target === mode) renderJourney();
   }
 
   function renderJourney() {
-    const {journey, selected, section} = views[mode];
+    const {journey, meeting, selected, section} = views[mode];
+    if (meeting || mode === 'meeting') {
+      renderMeeting();
+      return;
+    }
     const plans = journey?.plans || [];
     const plan = plans[selected];
+    byId('results-heading').textContent = '路线方案';
     byId('route-options').hidden = plans.length === 0;
     byId('itinerary').hidden = !plan;
     byId('map-sections').hidden = !plan;
+    byId('meeting-route-sides').hidden = true;
     byId('provider').textContent = journey?.provider === 'AMAP' ? '高德公交地铁'
       : journey?.provider === 'DEMO' ? '离线示例' : journey?.provider || '';
     byId('plan-list').replaceChildren(...plans.map((item, index) => {
@@ -293,13 +309,82 @@
       });
       return button;
     }));
-    const warnings = journey?.warnings || [];
-    byId('route-warnings').hidden = warnings.length === 0;
-    byId('route-warnings').replaceChildren(...warnings.map(warning => element('li', '', warning)));
+    renderWarnings(journey?.warnings || []);
     document.querySelectorAll('[data-section]').forEach(button => {
       button.setAttribute('aria-pressed', String(button.dataset.section === section));
     });
     routeMap.setPlan(plan, section || defaultMapSection);
+    renderSteps(plan);
+  }
+
+  function renderWarnings(warnings) {
+    byId('route-warnings').hidden = warnings.length === 0;
+    byId('route-warnings').replaceChildren(...warnings.map(warning => element('li', '', warning)));
+  }
+
+  function showMeeting(target, reply, goal) {
+    const options = goal && (reply.campusPlan || reply.cityPlan) ? [{...reply, restaurant: goal}]
+      : reply.restaurants || [];
+    Object.assign(views[target], {journey: null, meeting: {options, warnings: reply.warnings || []},
+      selected: 0, side: options[0]?.campusPlan ? 'campus' : 'city'});
+    if (target === mode) renderJourney();
+  }
+
+  function meetingDuration(seconds) {
+    if (!Number.isFinite(seconds)) return '耗时未提供';
+    const wholeMinutes = Math.floor(seconds / 60);
+    const remainder = seconds % 60;
+    if (!wholeMinutes) return `${remainder} 秒`;
+    return remainder ? `${wholeMinutes} 分 ${remainder} 秒` : `${wholeMinutes} 分钟`;
+  }
+
+  function meetingCard(item, index, view) {
+    const button = element('button', 'plan-card meeting-card');
+    button.type = 'button';
+    button.setAttribute('aria-pressed', String(index === view.selected));
+    button.append(element('strong', '', item.restaurant.name));
+    if (item.restaurant.address) button.append(element('span', '', item.restaurant.address));
+    for (const [label, plan] of [['校园出发', item.campusPlan], ['城市出发', item.cityPlan]]) {
+      button.append(element('span', '', `${label} · ${plan ? meetingDuration(plan.totalDurationSeconds) : '暂无方案'}`));
+    }
+    if (Number.isFinite(item.durationDifferenceSeconds)) {
+      button.append(element('span', 'meeting-gap', `耗时相差 ${meetingDuration(item.durationDifferenceSeconds)}`));
+    }
+    const arrival = Math.max(Date.parse(item.campusPlan?.arrivalTime), Date.parse(item.cityPlan?.arrivalTime));
+    if (Number.isFinite(arrival)) {
+      button.append(element('span', '', `预计 ${formatArrival.format(arrival)} 到齐`));
+    }
+    if (Number.isFinite(item.distanceDifferenceMeters)) {
+      button.append(element('span', '', `里程相差 ${distance(item.distanceDifferenceMeters)}`));
+    }
+    button.addEventListener('click', () => {
+      view.selected = index;
+      renderJourney();
+      byId('plan-list').children[index]?.focus();
+    });
+    return button;
+  }
+
+  function renderMeeting() {
+    const view = views[mode];
+    const {options = [], warnings = []} = view.meeting || {};
+    const item = options[view.selected];
+    if (item && !item[`${view.side}Plan`]) view.side = item.campusPlan ? 'campus' : 'city';
+    const plan = item?.[`${view.side}Plan`];
+    byId('results-heading').textContent = '会合方案';
+    byId('provider').textContent = view.meeting ? '高德地铁与步行' : '';
+    byId('route-options').hidden = options.length === 0 && warnings.length === 0;
+    byId('plan-list').replaceChildren(...options.map((item, index) => meetingCard(item, index, view)));
+    renderWarnings(warnings);
+    byId('map-sections').hidden = true;
+    byId('meeting-route-sides').hidden = !item;
+    document.querySelectorAll('[data-meeting-side]').forEach(button => {
+      const side = button.dataset.meetingSide;
+      button.disabled = !item?.[`${side}Plan`];
+      button.setAttribute('aria-pressed', String(Boolean(plan) && side === view.side));
+    });
+    byId('itinerary').hidden = !plan;
+    routeMap.setPlan(plan, plan ? 'all' : defaultMapSection);
     renderSteps(plan);
   }
 
@@ -310,8 +395,11 @@
     const ordered = [...plan.segments].sort((a, b) => a.sequence - b.sequence);
     const campus = ordered.filter(step => step.mode === 'CAMPUS_WALK');
     const city = ordered.filter(step => step.mode !== 'CAMPUS_WALK');
-    for (const [title, group] of [['校内到校门', campus],
-      [`校门到${plan.destinationPoint?.name || '目的地'}`, city]]) {
+    const legs = [];
+    const startsOnCampus = campus.length > 0 || Boolean(plan.gateExitPoint);
+    if (startsOnCampus) legs.push(['校内到校门', campus]);
+    legs.push([`${startsOnCampus ? '校门' : '起点'}到${plan.destinationPoint?.name || '目的地'}`, city]);
+    for (const [title, group] of legs) {
       const list = element('ol');
       for (const step of group) {
         const description = step.description || step.lineName || labels[step.mode] || '行程分段';
@@ -333,6 +421,10 @@
 
   document.querySelectorAll('[data-section]').forEach(button => button.addEventListener('click', () => {
     views[mode].section = button.dataset.section;
+    renderJourney();
+  }));
+  document.querySelectorAll('[data-meeting-side]').forEach(button => button.addEventListener('click', () => {
+    views[mode].side = button.dataset.meetingSide;
     renderJourney();
   }));
   byId('zoom-in').addEventListener('click', () => routeMap.zoom(0.65));
@@ -365,6 +457,69 @@
     } finally {
       formBusy = false;
       byId('form-fields').disabled = false;
+    }
+  });
+
+  const meetingForm = byId('meeting-form');
+  const meetingFields = byId('meeting-fields');
+  const meetingGoalInput = byId('meeting-destination');
+  const meetingCategory = byId('meeting-category');
+  const meetingAction = () => meetingForm.querySelector('input[name="meeting-action"]:checked').value;
+
+  meetingForm.addEventListener('input', () => {
+    if (views.meeting.meeting || views.meeting.status) {
+      showJourney('meeting', null);
+      status('', false, 'meeting');
+    }
+  });
+  meetingForm.addEventListener('change', event => {
+    if (event.target.name !== 'meeting-action') return;
+    const comparing = meetingAction() === 'compare';
+    byId('meeting-category-field').hidden = comparing;
+    meetingCategory.disabled = comparing;
+    byId('meeting-destination-field').hidden = !comparing;
+    meetingGoalInput.disabled = !comparing;
+    meetingGoalInput.required = comparing;
+    byId('meeting-submit').textContent = comparing ? '对比双方路线' : '推荐会合地点';
+  });
+
+  meetingForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (meetingFields.disabled) return;
+    const action = meetingAction();
+    const campus = campusMeetingOrigin.selected();
+    const city = cityMeetingOrigin.selected();
+    const goal = action === 'compare' ? meetingDestination.selected() : null;
+    if (!campus || !city || (action === 'compare' && !goal)) {
+      const [picker, label] = !campus ? [campusMeetingOrigin, '校园起点']
+        : !city ? [cityMeetingOrigin, '城市起点'] : [meetingDestination, '共同目的地'];
+      status(`请从候选中选定${label}`, true, 'meeting');
+      picker.focus();
+      return;
+    }
+
+    const departure = byId('meeting-departure').value || nextDeparture();
+    const body = {campusOriginId: campus.id, cityOriginId: city.id, departureTime: `${departure}:00+08:00`};
+    if (goal) body.destinationId = goal.id;
+    else body.category = meetingCategory.value;
+    meetingFields.disabled = true;
+    showJourney('meeting', null);
+    status(goal ? '正在查询双方的地铁与步行路线…' : '正在搜索会合地点并比较双方耗时…', false, 'meeting');
+    try {
+      const reply = await request(`/api/decision-making/${action}`, {method: 'POST', personal: true, body});
+      showMeeting('meeting', reply, goal);
+      const message = ({
+        BEST_EFFORT: '本次没有查到耗时差在 10 分钟内的地点，已显示耗时差最小的一处。',
+        NO_CANDIDATES: '候选地铁站周边暂未查到可算路的此类会合地点。',
+        NO_ROUTES: '候选地点中暂无双方都可达的地铁与步行路线。',
+        NO_ROUTE: '这个时段暂无可用的地铁与步行路线。',
+        PARTIAL: '这个时段仅查到一方的路线。'
+      })[reply.status];
+      status(message, false, 'meeting');
+    } catch (error) {
+      status(explain(error), true, 'meeting');
+    } finally {
+      meetingFields.disabled = false;
     }
   });
 
@@ -425,7 +580,11 @@
     clarifications.replaceChildren();
     for (const item of items) {
       if (!item.confirmationId) continue;
-      const heading = element('strong', '', item.field === 'ORIGIN' ? '请选择起点' : '请选择终点');
+      const heading = element('strong', '', ({
+        ORIGIN: '请选择起点',
+        MEETING_CAMPUS_ORIGIN: '请选择校园起点',
+        MEETING_CITY_ORIGIN: '请选择城市起点'
+      })[item.field] || '请选择终点');
       const list = element('ul', 'places');
       for (const candidate of item.candidates) {
         const button = placeButton(candidate);
@@ -453,7 +612,7 @@
         appendMessage(message.role, message.content, message.role === 'assistant' && message.journeyRequestId);
       }
       renderChoices(snapshot.clarifications);
-      showJourney('chat', snapshot.latest?.journey || null);
+      showAssistantResult(snapshot.latest);
     } catch (error) {
       if (error.status === 404) {
         conversation = null;
@@ -464,14 +623,37 @@
     }
   }
 
+  function showAssistantResult(reply) {
+    if (reply?.meeting) showMeeting('chat', reply.meeting);
+    else showJourney('chat', reply?.journey || null);
+  }
+
+  function displayReply(reply, input, label, sessionActive) {
+    renderChoices(sessionActive ? reply.clarifications : []);
+    appendMessage('user', label);
+    appendMessage('assistant', reply.answer, sessionActive && reply.journeyRequestId);
+    if (input.message && byId('message').value.trim() === input.message) byId('message').value = '';
+    showAssistantResult(reply);
+    const note = sessionActive ? '' : '当前使用单轮查询。要补充或修改条件，请重新发送完整问题。';
+    status(reply.error ? explain(reply.error) : note, Boolean(reply.error), 'chat');
+  }
+
   async function turn(input, label, retry = false) {
     if (chatBusy) return;
     chatControls(true);
-    status('正在问路…', false, 'chat');
+    status('正在查询…', false, 'chat');
     showJourney('chat', null);
     try {
       if (!conversation) {
-        conversation = await request('/api/assistant/conversations', {method: 'POST'});
+        try {
+          conversation = await request('/api/assistant/conversations', {method: 'POST'});
+        } catch (error) {
+          if (error.code !== 'CONVERSATION_STORE_UNAVAILABLE' || !input.message) throw error;
+          status('正在单轮查询…', false, 'chat');
+          const reply = await request('/api/assistant/query', {method: 'POST', personal: true, body: input});
+          displayReply(reply, input, label, false);
+          return;
+        }
         rememberConversation();
       }
       if (!retry) {
@@ -482,13 +664,8 @@
         {method: 'POST', personal: true, headers: chatHeaders(), body: pending.body});
       conversation.stateVersion = reply.stateVersion;
       rememberConversation();
-      renderChoices(reply.clarifications);
-      appendMessage('user', pending.label);
-      appendMessage('assistant', reply.answer, reply.journeyRequestId);
-      if (pending.body.message && byId('message').value.trim() === pending.body.message) byId('message').value = '';
+      displayReply(reply, pending.body, pending.label, true);
       pending = null;
-      showJourney('chat', reply.journey);
-      status(reply.error ? explain(reply.error) : '', Boolean(reply.error), 'chat');
     } catch (error) {
       if (!error.retryable) pending = null;
       if (error.status === 409) {
@@ -529,15 +706,28 @@
     }
   });
 
-  document.querySelectorAll('[data-mode]').forEach(button => button.addEventListener('click', () => {
-    mode = button.dataset.mode;
-    document.querySelectorAll('[data-mode]').forEach(option => {
-      option.setAttribute('aria-pressed', String(option === button));
+  function switchView(next) {
+    mode = next;
+    document.querySelectorAll('[data-mode]').forEach(button => {
+      button.setAttribute('aria-pressed', String(button.dataset.mode === (mode === 'form' ? 'form' : 'chat')));
+    });
+    document.querySelectorAll('[data-assistant-view]').forEach(button => {
+      button.setAttribute('aria-pressed', String(button.dataset.assistantView === assistantView));
     });
     byId('route-form').hidden = mode !== 'form';
+    byId('assistant-panel').hidden = mode === 'form';
     byId('chat-panel').hidden = mode !== 'chat';
+    byId('meeting-form').hidden = mode !== 'meeting';
     feedback(byId('query-status'), views[mode].status, views[mode].failed);
     renderJourney();
+  }
+
+  document.querySelectorAll('[data-mode]').forEach(button => button.addEventListener('click', () => {
+    switchView(button.dataset.mode === 'form' ? 'form' : assistantView);
+  }));
+  document.querySelectorAll('[data-assistant-view]').forEach(button => button.addEventListener('click', () => {
+    assistantView = button.dataset.assistantView;
+    switchView(assistantView);
   }));
 
   try {

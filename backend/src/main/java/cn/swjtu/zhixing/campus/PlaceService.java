@@ -1,12 +1,14 @@
 package cn.swjtu.zhixing.campus;
 
 import cn.swjtu.zhixing.serviceconfig.PersonalServices.Credentials;
+import cn.swjtu.zhixing.transit.TransitPoint;
 import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
 /**
@@ -109,6 +111,13 @@ public class PlaceService {
 
     public List<PlaceCandidate> search(String keyword) {
         return search(keyword, (PlaceKind) null);
+    }
+
+    public List<PlaceCandidate> searchAround(TransitPoint center, String keyword, String types, int radius,
+                                             Credentials credentials) {
+        return onlinePlaces.orElseThrow(() -> new OnlinePlaceException(HttpStatus.SERVICE_UNAVAILABLE,
+                        "PLACE_SEARCH_NOT_CONFIGURED", "当前服务未配置高德周边搜索", false))
+                .searchAround(center, keyword, types, radius, credentials);
     }
 
     /** 按稳定 ID 查询；不存在时抛 {@link PlaceNotFoundException}（HTTP 404 / PLACE_NOT_FOUND）。 */

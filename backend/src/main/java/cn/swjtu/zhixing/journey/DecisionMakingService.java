@@ -31,12 +31,12 @@ class DecisionMakingService {
                     "请提供校园起点、城市起点和共同终点", false, requestId);
         }
         OffsetDateTime departure = JourneyService.parseDeparture(request.departureTime(), requestId);
-        var routes = journeys.planPair(request.campusOriginId().trim(), request.cityOriginId().trim(),
+        var routes = journeys.planMetroPair(request.campusOriginId().trim(), request.cityOriginId().trim(),
                 request.destinationId().trim(), departure, credentials, requestId);
         var campus = routes.campus();
         var city = routes.city();
 
-        // 推荐模式按耗时排列，每人取各自最快的一条，再比较两人的完整行程。
+        // 每人取耗时最短的地铁加步行方案，再比较双方全程耗时。
         JourneyPlan campusPlan = campus.plans().isEmpty() ? null : campus.plans().getFirst();
         JourneyPlan cityPlan = city.plans().isEmpty() ? null : city.plans().getFirst();
         Status status;
@@ -55,6 +55,12 @@ class DecisionMakingService {
         }
         var warnings = new LinkedHashSet<>(campus.warnings());
         warnings.addAll(city.warnings());
+        if (campusPlan == null) {
+            warnings.add("校园起点未查到可比较耗时的地铁加步行方案");
+        }
+        if (cityPlan == null) {
+            warnings.add("城市起点未查到可比较耗时的地铁加步行方案");
+        }
         return new Reply(requestId, status, campus.provider() != null ? campus.provider() : city.provider(),
                 campusPlan, cityPlan, durationDifference, distanceDifference, List.copyOf(warnings));
     }

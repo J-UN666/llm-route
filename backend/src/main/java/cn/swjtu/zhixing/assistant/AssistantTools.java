@@ -8,6 +8,8 @@ import cn.swjtu.zhixing.campus.PlaceService;
 import cn.swjtu.zhixing.journey.JourneyRequest;
 import cn.swjtu.zhixing.journey.JourneyResponse;
 import cn.swjtu.zhixing.journey.JourneyService;
+import cn.swjtu.zhixing.journey.MeetingRestaurantService;
+import cn.swjtu.zhixing.journey.MeetingRestaurantService.Category;
 import cn.swjtu.zhixing.transit.TransitPreference;
 import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -27,6 +29,7 @@ class AssistantTools {
     static final String SEARCH = "search_places";
     static final String CONNECTORS = "get_campus_connectors";
     static final String PLAN = "plan_journey";
+    static final String MEETING = "recommend_meeting";
     static final int MAX_CANDIDATES = 12;
 
     private static final Pattern PLACE_ID = Pattern.compile("[a-zA-Z0-9][a-zA-Z0-9._:-]{0,95}");
@@ -34,6 +37,7 @@ class AssistantTools {
     private static final Map<String, Object> TIME_SCHEMA = Map.of("type", "string", "maxLength", 40,
             "description", "ISO-8601，须包含时区偏移。成都用 +08:00。");
     private static final Map<String, Object> BOOLEAN_SCHEMA = Map.of("type", "boolean");
+    private static final Map<String, Object> PLACE_NAME_SCHEMA = Map.of("type", "string", "maxLength", 80);
 
     private static final Map<String, ToolDefinition> REGISTRY = Map.of(
             SEARCH, definition(SEARCH, "查找新地点。CAMPUS 是起点，CITY 是终点，GATE 是校门资料。关键词只放地点。",
@@ -48,28 +52,43 @@ class AssistantTools {
                     """, Map.of("originId", ID_SCHEMA, "destinationId", ID_SCHEMA, "departureTime", TIME_SCHEMA,
                     "preference", enumSchema(TransitPreference.values()), "originIsCurrentLocation", BOOLEAN_SCHEMA,
                     "departNow", BOOLEAN_SCHEMA, "departureUnclear", BOOLEAN_SCHEMA,
-                    "preferenceUnclear", BOOLEAN_SCHEMA)));
+                    "preferenceUnclear", BOOLEAN_SCHEMA)),
+            MEETING, definition(MEETING, """
+                    为一位校园出发者和一位成都城内出发者推荐地铁加步行耗时相近的会合地点。
+                    起点传用户实际说过的地点名；类别只支持 HOT_POT（火锅店）、COFFEE（咖啡馆）、MALL（商场）。
+                    只传本轮给出或改动的条件；没说的字段留空，由服务端沿用同一会合任务的条件或追问。
+                    """, Map.of("campusOrigin", PLACE_NAME_SCHEMA, "cityOrigin", PLACE_NAME_SCHEMA,
+                    "category", enumSchema(Category.values()), "departureTime", TIME_SCHEMA,
+                    "departNow", BOOLEAN_SCHEMA, "departureUnclear", BOOLEAN_SCHEMA)));
 
     static final List<ToolDefinition> DEFINITIONS =
-            List.of(REGISTRY.get(SEARCH), REGISTRY.get(CONNECTORS), REGISTRY.get(PLAN));
+            List.of(REGISTRY.get(SEARCH), REGISTRY.get(CONNECTORS), REGISTRY.get(PLAN), REGISTRY.get(MEETING));
 
-    sealed interface Arguments permits Search, Connectors, Plan {}
+    sealed interface Arguments permits Search, Connectors, RouteAction {}
+    sealed interface RouteAction extends Arguments permits Plan, Meeting {}
     record Search(String keyword, PlaceKind scope) implements Arguments {}
     record Connectors(String originId, OffsetDateTime departureTime) implements Arguments {}
     record Plan(String originId, String destinationId, OffsetDateTime departureTime, TransitPreference preference,
                 boolean currentLocation, boolean departNow, boolean departureUnclear,
-                boolean preferenceUnclear) implements Arguments {}
+                boolean preferenceUnclear) implements RouteAction {}
+    record Meeting(String campusOrigin, String cityOrigin, Category category, OffsetDateTime departureTime,
+                   boolean departNow, boolean departureUnclear) implements RouteAction {
+        static final Meeting KEEP = new Meeting(null, null, null, null, false, false);
+    }
 
     private final ObjectMapper mapper;
     private final PlaceService places;
     private final CampusConnectorService connectors;
     private final JourneyService journeys;
+    private final MeetingRestaurantService meetings;
 
-    AssistantTools(ObjectMapper mapper, PlaceService places, CampusConnectorService connectors, JourneyService journeys) {
+    AssistantTools(ObjectMapper mapper, PlaceService places, CampusConnectorService connectors,
+                   JourneyService journeys, MeetingRestaurantService meetings) {
         this.mapper = mapper;
         this.places = places;
         this.connectors = connectors;
         this.journeys = journeys;
+        this.meetings = meetings;
     }
 
     Arguments parse(ModelToolCall call, String requestId) {
@@ -88,6 +107,7 @@ class AssistantTools {
                         PlaceKind.valueOf(text(value, "scope", 10, true)));
                 case CONNECTORS -> new Connectors(id(value, "originId", true), time(value, true));
                 case PLAN -> parsePlan(value);
+                case MEETING -> parseMeeting(value);
                 default -> throw new IllegalStateException("工具注册表与解析器不一致");
             };
         } catch (IOException | IllegalArgumentException | DateTimeParseException ex) {
@@ -125,6 +145,10 @@ class AssistantTools {
         return journeys.plan(request, credentials);
     }
 
+    MeetingRestaurantService.Reply recommendMeeting(MeetingRestaurantService.Request request, Credentials credentials) {
+        return meetings.recommend(request, credentials);
+    }
+
     PlaceCandidate place(String id, Credentials credentials) {
         return places.getById(id, credentials);
     }
@@ -147,6 +171,19 @@ class AssistantTools {
                 + (args.departNow() ? 1 : 0) + (args.departureUnclear() ? 1 : 0);
         if (timeOptions > 1 || (args.preferenceUnclear() && args.preference() != null)
                 || (args.currentLocation() && args.originId() != null)) {
+            throw new IllegalArgumentException();
+        }
+        return args;
+    }
+
+    private static Meeting parseMeeting(JsonNode value) {
+        String category = text(value, "category", 8, false);
+        Meeting args = new Meeting(text(value, "campusOrigin", 80, false), text(value, "cityOrigin", 80, false),
+                category == null ? null : Category.valueOf(category), time(value, false),
+                flag(value, "departNow"), flag(value, "departureUnclear"));
+        int timeOptions = (args.departureTime() == null ? 0 : 1)
+                + (args.departNow() ? 1 : 0) + (args.departureUnclear() ? 1 : 0);
+        if (timeOptions > 1) {
             throw new IllegalArgumentException();
         }
         return args;

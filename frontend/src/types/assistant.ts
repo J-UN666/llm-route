@@ -20,7 +20,8 @@ export interface AssistantCandidate {
 }
 
 export interface Clarification {
-  field: 'ORIGIN' | 'DESTINATION' | 'DEPARTURE_TIME' | 'PREFERENCE';
+  field: 'ORIGIN' | 'DESTINATION' | 'DEPARTURE_TIME' | 'PREFERENCE'
+    | 'MEETING_CAMPUS_ORIGIN' | 'MEETING_CITY_ORIGIN' | 'MEETING_CATEGORY' | 'MEETING_DEPARTURE_TIME';
   reason: string;
   message: string;
   candidates: AssistantCandidate[];

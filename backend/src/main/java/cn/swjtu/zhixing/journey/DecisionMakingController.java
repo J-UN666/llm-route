@@ -13,10 +13,13 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/decision-making")
 class DecisionMakingController {
     private final DecisionMakingService decisionMaking;
+    private final MeetingRestaurantService meetingRestaurants;
     private final PersonalServices personalServices;
 
-    DecisionMakingController(DecisionMakingService decisionMaking, PersonalServices personalServices) {
+    DecisionMakingController(DecisionMakingService decisionMaking, MeetingRestaurantService meetingRestaurants,
+                             PersonalServices personalServices) {
         this.decisionMaking = decisionMaking;
+        this.meetingRestaurants = meetingRestaurants;
         this.personalServices = personalServices;
     }
 
@@ -26,5 +29,12 @@ class DecisionMakingController {
                                         HttpServletRequest httpRequest) {
         // 使用和普通行程相同的默认或个人高德配置。
         return decisionMaking.compare(request, personalServices.forRequest(token, httpRequest));
+    }
+
+    @PostMapping("/recommend")
+    MeetingRestaurantService.Reply recommend(@RequestBody(required = false) MeetingRestaurantService.Request request,
+                @RequestHeader(name = PersonalServices.OWNER_HEADER, required = false) String token,
+                HttpServletRequest httpRequest) {
+        return meetingRestaurants.recommend(request, personalServices.forRequest(token, httpRequest));
     }
 }
