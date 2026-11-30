@@ -89,6 +89,8 @@ a { color: var(--blue); }
 .text-button { color: var(--blue); padding-inline: 6px; background: transparent; }
 .full { width: 100%; }
 .mode { margin-bottom: 18px; }
+.assistant-nav { margin-bottom: 14px; }
+.assistant-nav button { min-height: 32px; }
 .segmented {
   display: flex;
   flex-wrap: wrap;
@@ -190,6 +192,9 @@ textarea { resize: vertical; display: block; }
 .plan-card[aria-pressed="true"] { border-color: #72a3cb; background: var(--blue-tint); }
 .plan-card strong { font-size: 1.14rem; }
 .plan-card span { color: var(--muted); font-size: .84rem; overflow-wrap: anywhere; }
+.meeting-card { align-content: start; }
+.meeting-card strong { font-size: 1rem; overflow-wrap: anywhere; }
+.meeting-card .meeting-gap { color: #15588f; font-weight: 650; }
 .warnings { padding-left: 19px; margin: 9px 0 0; font-size: .83rem; color: #744a12; }
 
 .map-card { overflow: hidden; }

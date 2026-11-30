@@ -28,7 +28,7 @@
     <section class="panel controls" aria-label="出行查询">
       <div class="segmented mode" aria-label="查询方式">
         <button type="button" data-mode="form" aria-pressed="true">规划路线</button>
-        <button type="button" data-mode="chat" aria-pressed="false">自然语言问路</button>
+        <button type="button" data-mode="chat" aria-pressed="false">出行助手</button>
       </div>
 
       <form id="route-form">
@@ -81,27 +81,81 @@
         </fieldset>
       </form>
 
-      <section id="chat-panel" hidden aria-label="自然语言问路">
-        <div class="chat-heading">
-          <h2>问路对话</h2>
-          <button id="new-chat" class="button text-button" type="button">新会话</button>
+      <section id="assistant-panel" hidden aria-label="出行助手">
+        <div class="segmented assistant-nav" role="group" aria-label="助手功能">
+          <button type="button" data-assistant-view="chat" aria-controls="chat-panel" aria-pressed="true">问路</button>
+          <button type="button" data-assistant-view="meeting" aria-controls="meeting-form" aria-pressed="false">双人会合</button>
         </div>
-        <div id="messages" class="messages" role="log" aria-live="polite"></div>
-        <div id="clarifications" class="choices"></div>
-        <form id="chat-form">
-          <label class="visually-hidden" for="message">问路内容</label>
-          <textarea id="message" rows="3" maxlength="500"
-                    placeholder="从天佑斋到成都博物馆，少走路" required></textarea>
-          <button id="chat-send" class="button primary full" type="submit">发送</button>
+
+        <section id="chat-panel" aria-label="问路">
+          <div class="chat-heading">
+            <h2>问路对话</h2>
+            <button id="new-chat" class="button text-button" type="button">新会话</button>
+          </div>
+          <div id="messages" class="messages" role="log" aria-live="polite"></div>
+          <div id="clarifications" class="choices"></div>
+          <form id="chat-form">
+            <label class="visually-hidden" for="message">出行需求</label>
+            <textarea id="message" rows="3" maxlength="500"
+                      placeholder="如：从天佑斋去成都博物馆，少走路" required></textarea>
+            <button id="chat-send" class="button primary full" type="submit">发送</button>
+          </form>
+          <button id="chat-retry" class="button secondary full" type="button" hidden>重试上次请求</button>
+        </section>
+
+        <form id="meeting-form" hidden aria-label="双人会合">
+          <fieldset id="meeting-fields">
+            <div class="field">
+              <label for="meeting-campus-origin">校园起点</label>
+              <input id="meeting-campus-origin" type="search" placeholder="如图书馆"
+                     maxlength="80" autocomplete="off" aria-describedby="meeting-campus-origin-feedback" required>
+              <p id="meeting-campus-origin-feedback" class="field-feedback" role="status"></p>
+              <ul id="meeting-campus-origin-results" class="places" hidden></ul>
+            </div>
+            <div class="field">
+              <label for="meeting-city-origin">城市起点</label>
+              <input id="meeting-city-origin" type="search" placeholder="如成都东客站"
+                     maxlength="80" autocomplete="off" aria-describedby="meeting-city-origin-feedback" required>
+              <p id="meeting-city-origin-feedback" class="field-feedback" role="status"></p>
+              <ul id="meeting-city-origin-results" class="places" hidden></ul>
+            </div>
+            <fieldset class="preference">
+              <legend>会合方式</legend>
+              <div class="segmented">
+                <label><input type="radio" name="meeting-action" value="recommend" checked>推荐地点</label>
+                <label><input type="radio" name="meeting-action" value="compare">指定地点</label>
+              </div>
+            </fieldset>
+            <div id="meeting-category-field" class="field">
+              <label for="meeting-category">地点类别</label>
+              <select id="meeting-category">
+                <option value="HOT_POT">火锅店</option>
+                <option value="COFFEE">咖啡馆</option>
+                <option value="MALL">商场</option>
+              </select>
+            </div>
+            <div id="meeting-destination-field" class="field" hidden>
+              <label for="meeting-destination">共同目的地</label>
+              <input id="meeting-destination" type="search" placeholder="如成都博物馆"
+                     maxlength="80" autocomplete="off" aria-describedby="meeting-destination-feedback" disabled>
+              <p id="meeting-destination-feedback" class="field-feedback" role="status"></p>
+              <ul id="meeting-destination-results" class="places" hidden></ul>
+            </div>
+            <div class="field">
+              <label for="meeting-departure">共同出发时间 <span class="unemphasized">北京时间</span></label>
+              <input id="meeting-departure" type="datetime-local" aria-describedby="meeting-departure-hint">
+              <p id="meeting-departure-hint" class="field-feedback">留空时按现在出发试算。</p>
+            </div>
+            <button id="meeting-submit" class="button primary full" type="submit">推荐会合地点</button>
+          </fieldset>
         </form>
-        <button id="chat-retry" class="button secondary full" type="button" hidden>重试上次请求</button>
       </section>
       <p id="query-status" class="field-feedback query-status" role="status"></p>
     </section>
 
     <section class="results" aria-label="路线结果">
       <div id="route-options" class="panel route-options" hidden>
-        <div class="card-heading"><h2>路线方案</h2><span id="provider" class="unemphasized"></span></div>
+        <div class="card-heading"><h2 id="results-heading">路线方案</h2><span id="provider" class="unemphasized"></span></div>
         <div id="plan-list" class="plan-list"></div>
         <ul id="route-warnings" class="warnings" hidden></ul>
       </div>
@@ -119,6 +173,10 @@
           <button type="button" data-section="campus" aria-pressed="true">校内到校门</button>
           <button type="button" data-section="city" aria-pressed="false">校门到目的地</button>
           <button type="button" data-section="all" aria-pressed="false">全程</button>
+        </div>
+        <div id="meeting-route-sides" class="segmented map-sections" role="group" aria-label="查看哪一方的路线" hidden>
+          <button type="button" data-meeting-side="campus" aria-pressed="true">校园出发</button>
+          <button type="button" data-meeting-side="city" aria-pressed="false">城市出发</button>
         </div>
         <div id="route-map" class="map-viewport" aria-label="可拖动缩放的路线地图"></div>
         <footer class="map-footer">

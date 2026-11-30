@@ -10,8 +10,8 @@
     </view>
 
     <view v-if="!messages.length && !pending && !restoring" class="welcome">
-      <text>从犀浦校区出发，想去成都哪里？</text>
-      <text class="muted">可以补充地点、出发时间或换乘偏好。</text>
+      <text>想查路线，还是找地方会合？</text>
+      <text class="muted">双人会合时，请说出两人的起点和想去的地点类别。</text>
       <button class="outline" @tap="sample">从图书馆去天府广场，少走路</button>
     </view>
 
@@ -42,7 +42,7 @@
     <view v-if="hasChoices && !pending && !loading && !closed" class="choices">
       <view v-for="item in clarifications" :key="item.field">
         <template v-if="item.confirmationId">
-          <text class="muted">{{ item.field === 'ORIGIN' ? '选择起点' : '选择终点' }}</text>
+          <text class="muted">{{ choiceLabel(item.field) }}</text>
           <button v-for="candidate in item.candidates" :key="candidate.id" class="candidate"
             :disabled="!candidate.routingReady" @tap="confirmCandidate(item, candidate)">
             {{ candidate.name }}{{ candidate.address ? ' · ' + candidate.address : candidate.category ? ' · ' + categoryLabel(candidate.category) : '' }}
@@ -82,7 +82,7 @@
 
     <view class="composer">
       <textarea v-model="draft" auto-height :maxlength="500" :disabled="closed"
-        placeholder="输入地点或修改出行条件" />
+        placeholder="输入问路或双人会合需求" />
       <button class="send" :disabled="!draft.trim() || loading || restoring || closed" @tap="sendMessage(draft)">
         发送
       </button>
@@ -224,6 +224,15 @@ function requestId(): string {
 
 function sample(): void {
   draft.value = '从图书馆去天府广场，少走路';
+}
+
+function choiceLabel(field: Clarification['field']): string {
+  switch (field) {
+    case 'ORIGIN': return '选择起点';
+    case 'MEETING_CAMPUS_ORIGIN': return '选择校园起点';
+    case 'MEETING_CITY_ORIGIN': return '选择城市起点';
+    default: return '选择终点';
+  }
 }
 
 function sendMessage(text: string): void {

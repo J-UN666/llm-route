@@ -3,7 +3,10 @@ package cn.swjtu.zhixing.assistant;
 import cn.swjtu.zhixing.campus.PlaceKind;
 import cn.swjtu.zhixing.journey.JourneyRequest;
 import cn.swjtu.zhixing.journey.JourneyResponse;
+import cn.swjtu.zhixing.journey.MeetingRestaurantService;
+import cn.swjtu.zhixing.journey.MeetingRestaurantService.Category;
 import cn.swjtu.zhixing.transit.TransitPreference;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -11,7 +14,15 @@ import java.util.UUID;
 final class AssistantConversation {
 
     enum Field {
-        ORIGIN, DESTINATION, DEPARTURE_TIME, PREFERENCE
+        ORIGIN, DESTINATION, DEPARTURE_TIME, PREFERENCE,
+        MEETING_CAMPUS_ORIGIN, MEETING_CITY_ORIGIN, MEETING_CATEGORY, MEETING_DEPARTURE_TIME;
+
+        boolean isMeeting() {
+            return switch (this) {
+                case MEETING_CAMPUS_ORIGIN, MEETING_CITY_ORIGIN, MEETING_CATEGORY, MEETING_DEPARTURE_TIME -> true;
+                default -> false;
+            };
+        }
     }
 
     enum Status {
@@ -20,15 +31,28 @@ final class AssistantConversation {
 
     enum Reason {
         MISSING_ORIGIN, MISSING_DESTINATION, LOCATION_UNKNOWN, NO_MATCH, AMBIGUOUS,
-        PLACE_UNAVAILABLE, DEPARTURE_REQUIRED, DEPARTURE_EXPIRED, PREFERENCE_UNCLEAR
+        PLACE_UNAVAILABLE, DEPARTURE_REQUIRED, DEPARTURE_EXPIRED, PREFERENCE_UNCLEAR, MISSING_MEETING_CATEGORY
     }
 
     record Conditions(String originId, String destinationId, OffsetDateTime departureTime,
-                      TransitPreference preference) {
-        static final Conditions EMPTY = new Conditions(null, null, null, TransitPreference.RECOMMENDED);
+                      TransitPreference preference,
+                      @JsonInclude(JsonInclude.Include.NON_NULL) MeetingConditions meeting) {
+        static final Conditions EMPTY = new Conditions(null, null, null, TransitPreference.RECOMMENDED, null);
 
         JourneyRequest journeyRequest() {
             return new JourneyRequest(originId, destinationId, departureTime.toString(), preference.name());
+        }
+    }
+
+    record MeetingConditions(String campusOriginId, String cityOriginId, Category category, OffsetDateTime departureTime) {
+        static final MeetingConditions EMPTY = new MeetingConditions(null, null, null, null);
+
+        MeetingConditions withDeparture(OffsetDateTime time) {
+            return new MeetingConditions(campusOriginId, cityOriginId, category, time);
+        }
+
+        MeetingConditions withCategory(Category value) {
+            return new MeetingConditions(campusOriginId, cityOriginId, value, departureTime);
         }
     }
 
@@ -57,11 +81,12 @@ final class AssistantConversation {
 
     record Reply(int schemaVersion, String requestId, Status status, String answer, Conditions conditions,
                  List<Clarification> clarifications, List<Trace> toolCalls, JourneyResponse journey,
-                 String journeyRequestId, AssistantError error, UUID conversationId, Long stateVersion) {
+                 String journeyRequestId, AssistantError error, UUID conversationId, Long stateVersion,
+                 @JsonInclude(JsonInclude.Include.NON_NULL) MeetingRestaurantService.Reply meeting) {
 
         Reply withJourney(JourneyResponse value) {
             return new Reply(schemaVersion, requestId, status, answer, conditions, clarifications, toolCalls, value,
-                    journeyRequestId, error, conversationId, stateVersion);
+                    journeyRequestId, error, conversationId, stateVersion, meeting);
         }
     }
 

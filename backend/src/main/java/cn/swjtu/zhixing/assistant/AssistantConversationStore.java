@@ -175,8 +175,11 @@ class AssistantConversationStore {
     private State load(Owner owner, String requestId) {
         return jdbc.query("""
                 SELECT state_version, next_message_seq, state, origin_place_id, destination_place_id,
-                    departure_at_utc, preference, pending_confirmation
-                FROM conversation WHERE conversation_id=? AND owner_token_hash=?
+                    departure_at_utc, preference, pending_confirmation,
+                    (SELECT JSON_EXTRACT(t.response_snapshot, '$.conditions.meeting')
+                    FROM conversation_turn t WHERE t.conversation_id=c.conversation_id
+                    ORDER BY t.assistant_sequence DESC LIMIT 1) AS meeting_conditions
+                FROM conversation c WHERE conversation_id=? AND owner_token_hash=?
                 """ + ACTIVE, this::mapState, owner.key(), owner.hash()).stream().findFirst()
                 .orElseThrow(() -> notFound(requestId));
     }
@@ -186,7 +189,8 @@ class AssistantConversationStore {
         return new State(rs.getLong("state_version"), rs.getLong("next_message_seq"),
                 rs.getString("state"),
                 new Conditions(rs.getString("origin_place_id"), rs.getString("destination_place_id"),
-                        beijing(rs, "departure_at_utc"), TransitPreference.valueOf(rs.getString("preference"))),
+                        beijing(rs, "departure_at_utc"), TransitPreference.valueOf(rs.getString("preference")),
+                        read(rs.getString("meeting_conditions"), MeetingConditions.class)),
                 pending == null || pending.items() == null ? List.of() : pending.items());
     }
 
