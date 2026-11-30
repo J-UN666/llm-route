@@ -23,6 +23,11 @@ campus:
   application-places: classpath:data/application-places.json
   application-connectors: classpath:data/campus-connectors.json
 
+journey:
+  ranking:
+    # LEGACY = 原字典序；PARETO = 多准则前沿 + 代表点
+    mode: ${JOURNEY_RANKING_MODE:LEGACY}
+
 amap:
   web-service-key: "${AMAP_WEB_SERVICE_KEY:}"
   transit-base-url: "${AMAP_TRANSIT_BASE_URL:https://restapi.amap.com/v3/direction/transit/integrated}"

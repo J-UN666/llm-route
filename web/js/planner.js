@@ -16,7 +16,7 @@
   const defaultMapSection = 'campus';
   const views = {form: {}, chat: {}, meeting: {}};
   const labels = {CAMPUS_WALK: '校内步行', WALK: '步行', BUS: '公交', METRO: '地铁',
-    SUBWAY: '地铁', RAILWAY: '铁路', TAXI: '出租车'};
+    SUBWAY: '地铁', RAILWAY: '铁路', TAXI: '打车', TAXI_WAIT: '等车'};
   const formatDeparture = new Intl.DateTimeFormat('sv-SE', {timeZone: 'Asia/Shanghai',
     year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'});
   const formatArrival = new Intl.DateTimeFormat('zh-CN', {timeZone: 'Asia/Shanghai',
@@ -28,6 +28,7 @@
   let personalMode = false;
   let settingsBusy = false;
   let formBusy = false;
+  let gateRequest;
   let chatBusy = false;
   let conversation = null;
   let pending = null;
@@ -199,7 +200,7 @@
     return button;
   }
 
-  function placePicker(id, scope) {
+  function placePicker(id, scope, onChange) {
     const input = byId(id);
     const list = byId(`${id}-results`);
     const hint = byId(`${id}-feedback`);
@@ -208,6 +209,7 @@
     let abort;
     input.addEventListener('input', () => {
       current = null;
+      onChange?.();
       clearTimeout(timer);
       abort?.abort();
       list.replaceChildren();
@@ -232,6 +234,7 @@
               input.value = item.name;
               list.hidden = true;
               feedback(hint, item.address || '已选定');
+              onChange?.();
               input.focus();
             });
             const li = element('li');
@@ -247,11 +250,54 @@
     return {selected: () => current, focus: () => input.focus()};
   }
 
-  const origin = placePicker('origin', 'CAMPUS');
+  const origin = placePicker('origin', 'CAMPUS', () => refreshGates(true));
   const destination = placePicker('destination', 'CITY');
   const campusMeetingOrigin = placePicker('meeting-campus-origin', 'CAMPUS');
   const cityMeetingOrigin = placePicker('meeting-city-origin', 'CITY');
   const meetingDestination = placePicker('meeting-destination', 'CITY');
+
+  function departureTime() {
+    return byId('departure').value ? `${byId('departure').value}:00+08:00` : '';
+  }
+
+  async function refreshGates(reset = false) {
+    gateRequest?.abort();
+    const select = byId('exit-gate');
+    const hint = byId('gate-feedback');
+    const start = origin.selected();
+    const departure = departureTime();
+    if (reset || !start) {
+      select.replaceChildren(new Option('自动选择最快校门', ''));
+    }
+    select.disabled = !start || !departure;
+    feedback(hint);
+    if (select.disabled) return;
+    const controller = new AbortController();
+    gateRequest = controller;
+    try {
+      const params = new URLSearchParams({originId: start.id, departureTime: departure, atExit: 'true'});
+      const {connectors} = await request(`/api/campus/connectors?${params}`, {signal: controller.signal});
+      if (controller.signal.aborted) return;
+      const chosen = select.value;
+      const oldLabel = select.selectedOptions[0]?.dataset.name;
+      const gates = new Map(connectors.map(gate => [gate.gateId, gate.gateName]));
+      const options = [...gates].map(([id, name]) => {
+        const option = new Option(name, id);
+        option.dataset.name = name;
+        return option;
+      });
+      // 出发时间改变时保留用户指定的校门，让用户确认是否改门。
+      if (chosen && !gates.has(chosen)) {
+        const unavailable = new Option(`${oldLabel || chosen}（当前不可用）`, chosen);
+        unavailable.dataset.name = oldLabel || chosen;
+        options.push(unavailable);
+      }
+      select.replaceChildren(new Option('自动选择最快校门', ''), ...options);
+      select.value = chosen;
+    } catch (error) {
+      if (!controller.signal.aborted) feedback(hint, `暂时无法更新校门。 ${explain(error)}`, true);
+    }
+  }
 
   function nextDeparture() {
     const nextMinute = new Date(Math.ceil((Date.now() + 1000) / 60000) * 60000);
@@ -263,7 +309,33 @@
     byId('departure').value = nextDeparture();
   }
   setDepartureNow();
-  byId('departure-now').addEventListener('click', setDepartureNow);
+  refreshGates();
+  byId('departure').addEventListener('change', () => refreshGates());
+  byId('departure-now').addEventListener('click', () => {
+    setDepartureNow();
+    refreshGates();
+  });
+
+  let arriveByMode = false;
+  const routeTimes = {departure: byId('departure').value, arrival: ''};
+  document.querySelectorAll('input[name="time-mode"]').forEach(input => input.addEventListener('change', () => {
+    routeTimes[arriveByMode ? 'arrival' : 'departure'] = byId('departure').value;
+    arriveByMode = input.value === 'arrival';
+    byId('departure').value = routeTimes[input.value];
+    byId('route-time-label').textContent = arriveByMode ? '最迟到达时间' : '出发时间';
+    byId('departure-now').hidden = arriveByMode;
+    byId('route-time-hint').hidden = !arriveByMode;
+    byId('arrival-preference').hidden = !arriveByMode;
+    byId('exit-gate-field').hidden = arriveByMode;
+    byId('plan-button').textContent = arriveByMode ? '查询最晚出发' : '查询路线';
+    status('', false, 'form');
+    showJourney('form', null);
+  }));
+
+  function beijingTime(value) {
+    return value ? formatDeparture.format(new Date(value)) : '未提供';
+  }
+
 
   function minutes(seconds) {
     return Number.isFinite(seconds) ? `${Math.ceil(seconds / 60)} 分钟` : '耗时未提供';
@@ -285,24 +357,34 @@
       renderMeeting();
       return;
     }
-    const plans = journey?.plans || [];
+    const plans = (journey?.plans || []).map(item => item.route ? {...item.route, travelMode: item.mode} : item);
     const plan = plans[selected];
     byId('results-heading').textContent = '路线方案';
     byId('route-options').hidden = plans.length === 0;
     byId('itinerary').hidden = !plan;
     byId('map-sections').hidden = !plan;
     byId('meeting-route-sides').hidden = true;
-    byId('provider').textContent = journey?.provider === 'AMAP' ? '高德公交地铁'
+    byId('provider').textContent = journey?.provider === 'AMAP' ? '高德地图'
       : journey?.provider === 'DEMO' ? '离线示例' : journey?.provider || '';
     byId('plan-list').replaceChildren(...plans.map((item, index) => {
       const button = element('button', 'plan-card');
       button.type = 'button';
       button.setAttribute('aria-pressed', String(index === selected));
-      button.append(element('span', '', `方案 ${index + 1} · ${item.gateExitPoint?.name || '校门待定'}`),
-        element('strong', '', minutes(item.totalDurationSeconds)),
-        element('span', '', `步行 ${distance(item.totalWalkingMeters)} · ${item.transferCount == null
-          ? '换乘未提供' : `换乘 ${item.transferCount} 次`}`),
-        element('span', '', item.costYuan == null ? '费用未提供' : `约 ${item.costYuan} 元`));
+      const title = journey.latestDeparture && index === 0 ? '最晚出发' : labels[item.travelMode] || `方案 ${index + 1}`;
+      button.append(element('span', '', `${title} · ${item.gateExitPoint?.name || '校门待定'}`),
+        element('strong', '', minutes(item.totalDurationSeconds)));
+      if (item.travelMode) {
+        button.append(element('span', '', `全程 ${distance(item.totalDistanceMeters)}`));
+        const wait = item.segments.find(step => step.mode === 'TAXI_WAIT');
+        if (wait) button.append(element('span', '', `含预估等车 ${minutes(wait.durationSeconds)}`));
+      } else {
+        const transfer = item.transferCount == null ? '换乘未提供' : `换乘 ${item.transferCount} 次`;
+        button.append(element('span', '', `步行 ${distance(item.totalWalkingMeters)} · ${transfer}`));
+      }
+      if (item.costYuan != null) button.append(element('span', '', `约 ${item.costYuan} 元`));
+      if (journey.latestDeparture) {
+        button.append(element('span', '', `出发 ${beijingTime(item.departureTime)} · 预计到达 ${beijingTime(item.arrivalTime)}`));
+      }
       button.addEventListener('click', () => {
         views[mode].selected = index;
         renderJourney();
@@ -431,6 +513,69 @@
   byId('zoom-out').addEventListener('click', () => routeMap.zoom(-0.65));
   byId('fit-map').addEventListener('click', () => routeMap.fit());
 
+  function selectLatestPlans(plans, preference) {
+    const metrics = plan => [-Date.parse(plan.departureTime), plan.totalDurationSeconds,
+      plan.costYuan, plan.totalWalkingMeters, plan.transferCount]
+      .map(value => Number.isFinite(value) ? value : Infinity);
+    const unique = new Map();
+    for (const plan of plans) {
+      const values = metrics(plan);
+      const key = values.join('|');
+      if (!unique.has(key)) unique.set(key, {plan, values});
+    }
+    const candidates = [...unique.values()];
+    const front = candidates.filter(({values}) => !candidates.some(other =>
+      other.values.every((value, index) => value <= values[index])
+      && other.values.some((value, index) => value < values[index])));
+    const order = preference === 'LESS_WALKING' ? [3, 4, 1, 2]
+      : preference === 'FEWER_TRANSFERS' ? [4, 3, 1, 2] : [1, 4, 3, 2];
+    const compare = (a, b, dimensions) => {
+      for (const index of dimensions) {
+        if (a.values[index] < b.values[index]) return -1;
+        if (a.values[index] > b.values[index]) return 1;
+      }
+      return 0;
+    };
+    if (!front.length) return [];
+    const latestFirst = [...front].sort((a, b) => compare(a, b, [0, ...order]));
+    const selected = [latestFirst[0]];
+    front.sort((a, b) => compare(a, b, [...order, 0]));
+    // Require a meaningful difference in at least one displayed route metric.
+    const thresholds = [Infinity, 120, 0.5, 150, 1];
+    for (const candidate of front) {
+      if (selected.length === 3) break;
+      if (selected.every(existing => candidate.values.some((value, index) =>
+        Number.isFinite(value) && Number.isFinite(existing.values[index])
+        && Math.abs(value - existing.values[index]) >= thresholds[index]))) {
+        selected.push(candidate);
+      }
+    }
+    return selected.map(item => item.plan);
+  }
+
+  async function estimateSearchStart({originId, destinationId, preference, arriveBy}) {
+    const minute = 60_000;
+    const deadline = Date.parse(arriveBy);
+    const probeTime = Math.ceil((Date.now() + 1000) / minute) * minute;
+    if (probeTime >= deadline) return null;
+
+    const probe = await request('/api/journeys', {method: 'POST', personal: true, body: {
+      originId, destinationId, preference, departureTime: new Date(probeTime).toISOString()
+    }});
+    const durations = probe.plans.map(plan => plan.totalDurationSeconds)
+      .filter(seconds => Number.isFinite(seconds) && seconds > 0);
+    if (!durations.length) return null;
+
+    // Start up to ten minutes later than the estimate to allow for a faster connection.
+    const estimatedDeparture = deadline - Math.min(...durations) * 1000;
+    const estimate = estimatedDeparture + 10 * minute;
+    const nextMinute = Math.ceil((Date.now() + 1000) / minute) * minute;
+    return {
+      estimatedDeparture,
+      searchFrom: new Date(Math.min(deadline, Math.max(nextMinute, estimate))).toISOString()
+    };
+  }
+
   byId('route-form').addEventListener('submit', async event => {
     event.preventDefault();
     if (formBusy) return;
@@ -442,16 +587,58 @@
       return;
     }
     const body = {originId: start.id, destinationId: end.id,
-      departureTime: `${byId('departure').value}:00+08:00`,
+      [arriveByMode ? 'arriveBy' : 'departureTime']: `${byId('departure').value}:00+08:00`,
       preference: document.querySelector('input[name="preference"]:checked').value};
     formBusy = true;
     byId('form-fields').disabled = true;
-    status('正在查询路线…', false, 'form');
+    status(arriveByMode ? '正在试算多个出发时刻…' : '正在查询路线…', false, 'form');
     showJourney('form', null);
     try {
-      const journey = await request('/api/journeys', {method: 'POST', personal: true, body});
+      if (arriveByMode) {
+        if (Date.parse(body.arriveBy) <= Date.now()) {
+          status('最迟到达时间已过，请选择一个未来的时间。', true, 'form');
+          return;
+        }
+        status('正在估算全程耗时…', false, 'form');
+        let estimate;
+        try {
+          estimate = await estimateSearchStart(body);
+        } catch {
+          // The deadline search can still succeed if the preliminary query fails.
+        }
+        if (estimate) body.searchFrom = estimate.searchFrom;
+        status('正在试算多个出发时刻…', false, 'form');
+        const result = await request('/api/journeys/latest-departure', {method: 'POST', personal: true, body});
+        const candidates = result.samples.flatMap(sample => sample.plans);
+        const plans = selectLatestPlans(candidates, body.preference);
+        const warnings = [...new Set(result.samples.flatMap(sample => sample.warnings))];
+        const latest = result.latestFeasibleDeparture;
+        const summary = latest
+          ? `查到的最晚出发时间为 ${beijingTime(latest)}（北京时间，每 ${result.stepMinutes} 分钟试算）`
+          : estimate && estimate.estimatedDeparture < Date.now()
+            ? `按已查路线估算，约需在 ${beijingTime(estimate.estimatedDeparture)} 前出发（北京时间），可能已错过出发时间`
+            : result.laterSamplesVerified
+              ? '本次试算范围内没有找到预计准时到达的路线'
+              : '部分时刻查询失败，暂无法确认是否有准时路线';
+        const coverage = !result.laterSamplesVerified && (latest || estimate?.estimatedDeparture < Date.now())
+          ? '。部分时刻未能验证'
+          : '';
+        showJourney('form', {plans, warnings, latestDeparture: true});
+        const lastSample = result.samples.at(-1);
+        const range = lastSample
+          ? `。实际试算范围 ${beijingTime(lastSample.departureTime)} 至 ${beijingTime(result.samples[0].departureTime)}（北京时间）`
+          : '';
+        const startNote = estimate ? '' : '。未取得耗时估算，使用默认试算起点';
+        const selection = plans.length
+          ? `。Pareto 从 ${candidates.length} 条准时候选中选出 ${plans.length} 条`
+          : '';
+        status(summary + coverage + range + startNote + selection, false, 'form');
+        return;
+      }
+      const journey = await queryRoutes({originId: start.id, destinationId: end.id,
+        departureTime: departureTime(), gateId: byId('exit-gate').value || null});
       showJourney('form', journey);
-      status(journey.status === 'NO_ROUTE' ? '当前出发时间暂无可用公交地铁方案' : '', false, 'form');
+      status(journey.status === 'NO_ROUTE' ? journey.warnings?.join('；') || '当前暂无可用路线' : '', false, 'form');
     } catch (error) {
       status(explain(error), true, 'form');
     } finally {
@@ -459,6 +646,19 @@
       byId('form-fields').disabled = false;
     }
   });
+
+  async function queryRoutes(body) {
+    try {
+      return await request('/api/journeys/by-mode', {method: 'POST', personal: true, body});
+    } catch (error) {
+      // 离线演示继续使用原有的公交地铁示例接口。
+      if (error.status !== 404 || error.code) throw error;
+      if (body.gateId) throw new ApiError('离线演示使用默认校门，请改选自动');
+      const {originId, destinationId, departureTime} = body;
+      return request('/api/journeys', {method: 'POST', personal: true,
+        body: {originId, destinationId, departureTime, preference: 'RECOMMENDED'}});
+    }
+  }
 
   const meetingForm = byId('meeting-form');
   const meetingFields = byId('meeting-fields');

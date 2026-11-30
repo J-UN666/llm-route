@@ -15,6 +15,7 @@ import cn.swjtu.zhixing.campus.PlaceDataLoadException;
 import cn.swjtu.zhixing.campus.PlaceKind;
 import cn.swjtu.zhixing.campus.PlaceNotFoundException;
 import cn.swjtu.zhixing.campus.PlaceService;
+import cn.swjtu.zhixing.transit.AmapRoadProvider;
 import cn.swjtu.zhixing.transit.TransitErrorCode;
 import cn.swjtu.zhixing.transit.TransitGeometry;
 import cn.swjtu.zhixing.transit.TransitLine;
@@ -32,16 +33,22 @@ import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
-import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
@@ -75,6 +82,8 @@ public class JourneyService {
     private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Shanghai");
     private static final String CAMPUS_WALK = "CAMPUS_WALK";
     private static final String CAMPUS_COORDINATE_SYSTEM = "WGS84";
+    private static final int MODE_CONCURRENCY = 3;
+    private static final int MODE_DEADLINE_SECONDS = 40;
     private static final Set<String> SUPPORTED_COORDINATE_SYSTEMS =
             Set.of("WGS84", "WGS-84", "GCJ-02", "GCJ02");
 
@@ -82,6 +91,14 @@ public class JourneyService {
     private final CampusConnectorService connectorService;
     private final TransitProvider transitProvider;
     private final Clock clock;
+
+    /**
+     * 候选整理策略：{@code LEGACY} 为原字典序，{@code PARETO} 为多准则前沿。
+     * 默认保持 {@code LEGACY}，避免改变既有接口行为；用
+     * {@code JOURNEY_RANKING_MODE=PARETO} 或 {@code journey.ranking.mode=PARETO} 切换。
+     */
+    @Value("${journey.ranking.mode:LEGACY}")
+    private String rankingMode = "LEGACY";
 
     /** Spring 使用的构造器。 */
     @Autowired
@@ -123,7 +140,7 @@ public class JourneyService {
         String requestId = JourneyIds.requestId();
         try {
             requireAmapCredentials(credentials, requestId);
-            JourneyResponse response = plan(request, requestId, credentials, originKind);
+            JourneyResponse response = plan(request, requestId, credentials, originKind, null, null);
             log.info("journey requestId={} status={} provider={}", requestId, response.status(), response.provider());
             return response;
         } catch (JourneyApiException ex) {
@@ -142,10 +159,10 @@ public class JourneyService {
                 destination, PlaceKind.CAMPUS, requestId);
         RoutePlaces city = validatePlaces(loadPlace(cityOriginId, "城市起点", requestId, credentials),
                 destination, PlaceKind.CITY, requestId);
-        var selection = new TransitSelection(TransitPreference.RECOMMENDED, this::isTimedMetroRoute);
+        var selection = new TransitSelection(TransitPreference.RECOMMENDED, true, null);
         return new JourneyPair(
-                planRoute(campusOriginId, campus, departure, selection, credentials, requestId, queriedAt),
-                planRoute(cityOriginId, city, departure, selection, credentials, requestId, queriedAt));
+                planRoute(campusOriginId, campus, departure, selection, credentials, requestId, queriedAt, null, null),
+                planRoute(cityOriginId, city, departure, selection, credentials, requestId, queriedAt, null, null));
     }
 
     MeetingOrigins prepareMeetingOrigins(String campusOriginId, String cityOriginId, OffsetDateTime departure,
@@ -154,9 +171,10 @@ public class JourneyService {
         PlaceCandidate campus = loadPlace(campusOriginId, "校园起点", requestId, credentials);
         PlaceCandidate city = loadPlace(cityOriginId, "城市起点", requestId, credentials);
         RoutePlaces reference = validatePlaces(campus, city, PlaceKind.CAMPUS, requestId);
-        List<CampusConnector> connectors = campusConnectors(campusOriginId, campus.name(), departure, requestId);
-        var selection = new TransitSelection(TransitPreference.RECOMMENDED, this::isTimedMetroRoute, new TransitPacer());
-        JourneyResponse route = planCampusRoute(reference, connectors, departure, selection, credentials, requestId, now());
+        List<CampusConnector> connectors = campusConnectors(campusOriginId, campus.name(), departure, requestId, false);
+        var selection = new TransitSelection(TransitPreference.RECOMMENDED, true, new TransitPacer());
+        JourneyResponse route = planCampusRoute(reference, connectors, departure, selection, credentials,
+                requestId, now(), null, null);
         return new MeetingOrigins(campus, city, connectors, route, selection);
     }
 
@@ -167,9 +185,152 @@ public class JourneyService {
         TransitSelection selection = origins.selection();
         OffsetDateTime queriedAt = now();
         return new JourneyPair(
-                planCampusRoute(campus, connectors, departure, selection, credentials, requestId, queriedAt),
+                planCampusRoute(campus, connectors, departure, selection, credentials, requestId, queriedAt, null, null),
                 planCityRoute(city.origin(), city.destination(), city.cityOriginPoint(), city.destinationPoint(),
                         departure, selection, credentials, requestId, queriedAt));
+    }
+
+    JourneyModes.Reply planModes(JourneyModes.Request request, Credentials credentials, AmapRoadProvider roadProvider) {
+        String requestId = JourneyIds.requestId();
+        requireAmapCredentials(credentials, requestId);
+        if (request == null) {
+            throw new JourneyApiException(HttpStatus.BAD_REQUEST, "INVALID_PARAMETER", "请求体不能为空", false, requestId);
+        }
+        String originId = requireText(request.originId(), "起点 originId", requestId);
+        String destinationId = requireText(request.destinationId(), "终点 destinationId", requestId);
+        OffsetDateTime departure = parseDeparture(request.departureTime(), requestId);
+        OffsetDateTime queriedAt = now();
+        RoutePlaces places = validatePlaces(loadPlace(originId, "起点", requestId, credentials),
+                loadPlace(destinationId, "终点", requestId, credentials), PlaceKind.CAMPUS, requestId);
+        var resolution = resolveConnectors(originId, departure, requestId, true);
+        List<CampusConnector> gates = modeGates(resolution, request.gateId(), requestId);
+        String dataVersion = campusDataVersion(requestId);
+        List<String> warnings = new ArrayList<>();
+        List<ProviderFailure> failures = new ArrayList<>();
+        var bestByMode = new EnumMap<JourneyModes.Mode, JourneyPlan>(JourneyModes.Mode.class);
+        String provider = null;
+        var order = JourneyPlanRanking.orderFor(TransitPreference.RECOMMENDED);
+
+        List<ModeLookup> lookups = new ArrayList<>();
+        for (CampusConnector gate : gates) {
+            validateConnector(gate, requestId);
+            TransitPoint from = toTransitPoint(gate.gateExitPoint(), "实际出校点", requestId);
+            OffsetDateTime exitTime = departure.plusSeconds(gate.durationSeconds());
+            for (JourneyModes.Mode mode : JourneyModes.Mode.values()) {
+                lookups.add(new ModeLookup(gate, mode, from, exitTime));
+            }
+        }
+        List<Future<TransitSearchResult>> searches = queryModes(lookups, places.destinationPoint(),
+                credentials, roadProvider, requestId);
+        for (int index = 0; index < lookups.size(); index++) {
+            ModeLookup lookup = lookups.get(index);
+            Future<TransitSearchResult> search = searches.get(index);
+            TransitSearchResult result = search.state() == Future.State.SUCCESS ? search.resultNow() : null;
+            if (result == null || (result.errorCode() != null && result.errorCode() != TransitErrorCode.NO_ROUTE)) {
+                TransitErrorCode code = result != null ? result.errorCode() : search.isCancelled()
+                        ? TransitErrorCode.NETWORK_TIMEOUT : TransitErrorCode.PROVIDER_ERROR;
+                String detail = result == null ? "未完成高德路线查询" : result.errorMessage();
+                failures.add(new ProviderFailure(lookup.gate().gateId(), code, detail));
+                warnings.add(lookup.gate().gateName() + "的" + lookup.mode().label + "路线查询失败（" + code + "）");
+                continue;
+            }
+            if (result.status() != TransitStatus.OK) {
+                continue;
+            }
+            for (TransitPlan cityPlan : result.plans()) {
+                if (cityPlan.durationSeconds() == null
+                        || (lookup.mode() == JourneyModes.Mode.METRO && !metroOnly(cityPlan))) {
+                    continue;
+                }
+                JourneyPlan candidate = buildPlan(places.origin(), places.destination(), lookup.gate(), result,
+                        cityPlan, departure, queriedAt, dataVersion);
+                JourneyPlan current = bestByMode.get(lookup.mode());
+                if (current == null || order.compare(candidate, current) < 0) {
+                    bestByMode.put(lookup.mode(), candidate);
+                    provider = result.provider();
+                }
+            }
+        }
+        if (bestByMode.isEmpty() && !failures.isEmpty()) {
+            throw mapAllFailures(failures, requestId, credentials != null);
+        }
+        // 每类独立取全程最快的结果，缺少某类时仍可展示其他可用路线。
+        List<JourneyModes.Plan> plans = new ArrayList<>();
+        for (JourneyModes.Mode mode : JourneyModes.Mode.values()) {
+            JourneyPlan plan = bestByMode.get(mode);
+            if (plan != null) {
+                plans.add(new JourneyModes.Plan(mode, plan));
+            } else {
+                warnings.add(mode == JourneyModes.Mode.METRO
+                        ? "高德候选中暂无可用的地铁加步行方案" : "暂无可用的" + mode.label + "方案");
+            }
+        }
+        addTrialGateWarnings(warnings, gates, plans.stream().map(JourneyModes.Plan::route).toList());
+        JourneyModes.Status status = plans.isEmpty() ? JourneyModes.Status.NO_ROUTE
+                : plans.size() == JourneyModes.Mode.values().length ? JourneyModes.Status.SUCCEEDED
+                : JourneyModes.Status.PARTIAL;
+        return new JourneyModes.Reply(requestId, status, provider, List.copyOf(plans), List.copyOf(warnings));
+    }
+
+    private List<Future<TransitSearchResult>> queryModes(List<ModeLookup> lookups, TransitPoint destination,
+                                                        Credentials credentials, AmapRoadProvider roads,
+                                                        String requestId) {
+        String key = credentials == null ? null : credentials.amapKey();
+        List<Callable<TransitSearchResult>> tasks = lookups.stream()
+                .<Callable<TransitSearchResult>>map(lookup -> () -> switch (lookup.mode()) {
+                    case TAXI -> roads.search(AmapRoadProvider.Mode.TAXI, lookup.from(), destination, lookup.exitTime(), key);
+                    case METRO -> searchTransit(lookup.from(), destination, lookup.exitTime(),
+                            TransitPreference.RECOMMENDED, credentials);
+                    case WALK -> roads.search(AmapRoadProvider.Mode.WALK, lookup.from(), destination, lookup.exitTime(), key);
+                }).toList();
+        // 三类交替查询并设总时限，让单类高德服务故障时还能返回已完成的路线。
+        var executor = Executors.newFixedThreadPool(MODE_CONCURRENCY, Thread.ofVirtual().factory());
+        try {
+            return executor.invokeAll(tasks, MODE_DEADLINE_SECONDS, TimeUnit.SECONDS);
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            throw new JourneyApiException(HttpStatus.GATEWAY_TIMEOUT, "PROVIDER_TIMEOUT", "路线查询中断", true, requestId);
+        } finally {
+            executor.shutdownNow();
+        }
+    }
+
+    private List<CampusConnector> modeGates(CampusConnectorService.Resolution resolution, String requestedGate,
+                                          String requestId) {
+        String gateId = requestedGate == null ? "" : requestedGate.trim();
+        if (gateId.isEmpty() && !resolution.available().isEmpty()) {
+            return resolution.available();
+        }
+        List<CampusConnector> matches = resolution.available().stream()
+                .filter(gate -> gateId.equals(gate.gateId())).toList();
+        if (!matches.isEmpty()) {
+            return matches;
+        }
+        String reason = gateId.isEmpty() ? unavailableSummary(resolution) : resolution.unavailable().stream()
+                .filter(gate -> gateId.equals(gate.gateId()))
+                .map(gate -> gate.reason())
+                .findFirst().orElse("该起点没有通往指定校门的可用步行路线");
+        throw new JourneyApiException(HttpStatus.UNPROCESSABLE_ENTITY, "CAMPUS_CONNECTOR_UNAVAILABLE",
+                reason, false, requestId);
+    }
+
+    /** 地铁方案只接受含地铁的路线，城市步行以外的其他分段会使该候选退出比较。 */
+    private boolean metroOnly(TransitPlan plan) {
+        boolean hasMetro = false;
+        for (TransitSegment segment : plan.segments()) {
+            String mode = normalizeMode(segment.mode());
+            if ("WALK".equals(mode)) {
+                continue;
+            }
+            // 用高德线路类型判定，避免把名称中带“地铁”的公交接驳线算成地铁。
+            if (!"METRO".equals(mode) || segment.lines().isEmpty()
+                    || segment.lines().stream().anyMatch(line -> !"地铁线路".equals(line.type())
+                            && !"地铁".equals(line.type()))) {
+                return false;
+            }
+            hasMetro = true;
+        }
+        return hasMetro;
     }
 
     private static void requireAmapCredentials(Credentials credentials, String requestId) {
@@ -179,7 +340,84 @@ public class JourneyService {
         }
     }
 
-    private JourneyResponse plan(JourneyRequest request, String requestId, Credentials credentials, PlaceKind originKind) {
+    public LatestDepartureResponse latestDeparture(LatestDepartureRequest request, Credentials credentials) {
+        String requestId = JourneyIds.requestId();
+        long started = System.nanoTime();
+        if (request == null || request.arriveBy() == null || request.arriveBy().isBlank()) {
+            throw new JourneyApiException(HttpStatus.BAD_REQUEST, "INVALID_PARAMETER",
+                    "arriveBy is required", false, requestId);
+        }
+        if (credentials != null && credentials.amapKey() == null) {
+            throw new JourneyApiException(HttpStatus.UNPROCESSABLE_ENTITY, "PERSONAL_AMAP_REQUIRED",
+                    "A personal Amap key is required", false, requestId);
+        }
+        OffsetDateTime arriveBy = parseDeparture(request.arriveBy(), requestId);
+        int buffer = request.bufferMinutes() == null ? 0 : request.bufferMinutes();
+        int step = request.stepMinutes() == null ? 5 : request.stepMinutes();
+        int limit = request.maxSamples() == null ? 10 : request.maxSamples();
+        if (buffer < 0 || buffer > 1440 || step < 1 || step > 60 || limit < 1 || limit > 10) {
+            throw new JourneyApiException(HttpStatus.BAD_REQUEST, "INVALID_PARAMETER",
+                    "Expected bufferMinutes 0–1440, stepMinutes 1–60 and maxSamples 1–10",
+                    false, requestId);
+        }
+        OffsetDateTime cutoff = arriveBy.minusMinutes(buffer);
+        OffsetDateTime start = request.searchFrom() == null ? cutoff : parseDeparture(request.searchFrom(), requestId);
+        OffsetDateTime earliest = now();
+        if (start.isAfter(cutoff)) {
+            start = cutoff;
+        }
+        if (start.isBefore(earliest)) {
+            throw new JourneyApiException(HttpStatus.BAD_REQUEST, "INVALID_PARAMETER",
+                    "Search start must leave time for a future departure", false, requestId);
+        }
+        List<LatestDepartureResponse.Sample> samples = new ArrayList<>();
+        OffsetDateTime latest = null;
+        int followingSamples = 0;
+        int providerCalls = 0;
+        try (ExecutorService executor = Executors.newFixedThreadPool(3)) {
+            for (int i = 0; i < limit && followingSamples < 3; i++) {
+                OffsetDateTime departure = start.minusMinutes((long) i * step);
+                if (departure.isBefore(earliest)) {
+                    break;
+                }
+                if (latest != null) {
+                    followingSamples++;
+                }
+                int[] calls = {0};
+                JourneyRequest forward = new JourneyRequest(request.originId(), request.destinationId(),
+                        departure.toString(), request.preference());
+                try {
+                    JourneyResponse response = plan(forward, requestId, credentials, PlaceKind.CAMPUS, cutoff, executor, calls);
+                    boolean feasible = !response.plans().isEmpty();
+                    boolean partial = !response.warnings().isEmpty() && !feasible;
+                    if (feasible && latest == null) {
+                        latest = departure;
+                    }
+                    samples.add(new LatestDepartureResponse.Sample(departure,
+                            feasible ? "FEASIBLE" : partial ? "UNVERIFIED" : "NO_ON_TIME_ROUTE",
+                            response.plans(), response.warnings()));
+                } catch (JourneyApiException ex) {
+                    if (calls[0] == 0 || ex.status() != HttpStatus.BAD_GATEWAY
+                            && ex.status() != HttpStatus.GATEWAY_TIMEOUT) {
+                        throw ex;
+                    }
+                    samples.add(new LatestDepartureResponse.Sample(departure, "UNVERIFIED",
+                            List.of(), List.of(ex.getMessage())));
+                }
+                providerCalls += calls[0];
+            }
+        }
+        OffsetDateTime selected = latest;
+        boolean laterSamplesVerified = samples.stream()
+                .noneMatch(sample -> "UNVERIFIED".equals(sample.status())
+                        && (selected == null || sample.departureTime().isAfter(selected)));
+        return new LatestDepartureResponse(requestId, arriveBy, buffer, step, limit, start, latest,
+                laterSamplesVerified, samples.size() == limit, providerCalls,
+                Duration.ofNanos(System.nanoTime() - started).toMillis(), List.copyOf(samples));
+    }
+
+    private JourneyResponse plan(JourneyRequest request, String requestId, Credentials credentials,
+                                 PlaceKind originKind, OffsetDateTime cutoff, ExecutorService executor, int... calls) {
         OffsetDateTime queriedAt = now();
         if (request == null) {
             throw new JourneyApiException(HttpStatus.BAD_REQUEST, "INVALID_PARAMETER",
@@ -193,8 +431,8 @@ public class JourneyService {
         PlaceCandidate origin = loadPlace(originId, "起点", requestId, credentials);
         PlaceCandidate destination = loadPlace(destinationId, "终点", requestId, credentials);
         RoutePlaces places = validatePlaces(origin, destination, originKind, requestId);
-        return planRoute(originId, places, departure, new TransitSelection(preference, candidate -> true),
-                credentials, requestId, queriedAt);
+        return planRoute(originId, places, departure, new TransitSelection(preference, false, null),
+                credentials, requestId, queriedAt, cutoff, executor, calls);
     }
 
     private RoutePlaces validatePlaces(PlaceCandidate origin, PlaceCandidate destination, PlaceKind originKind,
@@ -228,19 +466,22 @@ public class JourneyService {
 
     private JourneyResponse planRoute(String originId, RoutePlaces places, OffsetDateTime departure,
                                       TransitSelection selection, Credentials credentials, String requestId,
-                                      OffsetDateTime queriedAt) {
+                                      OffsetDateTime queriedAt, OffsetDateTime cutoff,
+                                      ExecutorService executor, int... calls) {
         if (places.cityOriginPoint() != null) {
             return planCityRoute(places.origin(), places.destination(), places.cityOriginPoint(),
                     places.destinationPoint(), departure, selection, credentials, requestId, queriedAt);
         }
-        List<CampusConnector> connectors = campusConnectors(originId, places.origin().name(), departure, requestId);
-        return planCampusRoute(places, connectors, departure, selection, credentials, requestId, queriedAt);
+        List<CampusConnector> connectors = campusConnectors(originId, places.origin().name(), departure, requestId,
+                cutoff != null);
+        return planCampusRoute(places, connectors, departure, selection, credentials, requestId, queriedAt,
+                cutoff, executor, calls);
     }
 
     private List<CampusConnector> campusConnectors(String originId, String originName, OffsetDateTime departure,
-                                                  String requestId) {
+                                                  String requestId, boolean allowUnavailable) {
         CampusConnectorService.Resolution resolution = resolveConnectors(originId, departure, requestId);
-        if (resolution.available().isEmpty()) {
+        if (resolution.available().isEmpty() && !allowUnavailable) {
             throw new JourneyApiException(HttpStatus.UNPROCESSABLE_ENTITY,
                     "CAMPUS_CONNECTOR_UNAVAILABLE",
                     "起点“" + originName + "”当前时刻没有可用校园接驳："
@@ -252,23 +493,38 @@ public class JourneyService {
 
     private JourneyResponse planCampusRoute(RoutePlaces places, List<CampusConnector> connectors,
                                             OffsetDateTime departure, TransitSelection selection,
-                                            Credentials credentials, String requestId, OffsetDateTime queriedAt) {
+                                            Credentials credentials, String requestId, OffsetDateTime queriedAt,
+                                            OffsetDateTime cutoff, ExecutorService executor, int... calls) {
         String campusDataVersion = campusDataVersion(requestId);
         List<JourneyPlan> candidates = new ArrayList<>();
         List<ProviderFailure> failures = new ArrayList<>();
         boolean anySearchCompleted = false;
         String providerName = null;
 
+        List<TransitSearchRequest> transitRequests = new ArrayList<>();
         for (CampusConnector connector : connectors) {
             validateConnector(connector, requestId);
             OffsetDateTime cityDeparture = departure.plusSeconds(connector.durationSeconds());
             TransitPoint gateExit = toTransitPoint(connector.gateExitPoint(),
                     "接驳“" + connector.id() + "”的出校点", requestId);
 
-            selection.awaitTransitSlot(requestId);
+            transitRequests.add(new TransitSearchRequest(gateExit, places.destinationPoint(), cityDeparture, selection.preference()));
+        }
+        List<CompletableFuture<TransitSearchResult>> pending = executor == null ? List.of()
+                : transitRequests.stream().map(query -> CompletableFuture.supplyAsync(
+                        () -> searchTransit(query, credentials), executor)).toList();
+        if (calls.length > 0) {
+            calls[0] = transitRequests.size();
+        }
+        boolean unknownArrival = false;
+        for (int i = 0; i < transitRequests.size(); i++) {
+            CampusConnector connector = connectors.get(i);
+            if (executor == null) {
+                selection.awaitTransitSlot(requestId);
+            }
             TransitSearchResult result;
             try {
-                result = searchTransit(gateExit, places.destinationPoint(), cityDeparture, selection.preference(), credentials);
+                result = executor == null ? searchTransit(transitRequests.get(i), credentials) : pending.get(i).join();
             } catch (RuntimeException ex) {
                 log.warn("城市段查询异常 requestId={} connector={} gate={} type={}",
                         requestId, connector.id(), connector.gateId(), ex.getClass().getSimpleName());
@@ -294,36 +550,50 @@ public class JourneyService {
                 continue;
             }
             for (TransitPlan transitPlan : result.plans()) {
-                if (selection.accepts().test(transitPlan)) {
-                    candidates.add(buildPlan(places.origin(), places.destination(), connector, result, transitPlan,
-                            departure, queriedAt, campusDataVersion));
+                if (selection.metroOnly() && !isTimedMetroRoute(transitPlan)) {
+                    continue;
                 }
+                JourneyPlan candidate = buildPlan(places.origin(), places.destination(), connector, result,
+                        transitPlan, departure, queriedAt, campusDataVersion);
+                if (cutoff == null || candidate.arrivalTime() != null && !candidate.arrivalTime().isAfter(cutoff)) {
+                    candidates.add(candidate);
+                }
+                unknownArrival |= candidate.arrivalTime() == null;
             }
         }
 
         if (!candidates.isEmpty()) {
-            List<JourneyPlan> plans = JourneyPlanRanking.arrange(candidates, selection.preference());
+            List<JourneyPlan> plans = selection.metroOnly()
+                    ? JourneyPlanRanking.arrange(candidates, selection.preference())
+                    : arrangePlans(candidates, selection.preference());
             List<String> warnings = successWarnings(failures);
-            List<String> trialGates = connectors.stream()
-                    .filter(connector -> CampusConnectorService.PROJECT_ASSUMED_OPEN.equals(connector.verificationStatus()))
-                    .filter(connector -> plans.stream().anyMatch(plan -> connector.gateId().equals(plan.gateId())))
-                    .map(CampusConnector::gateName)
-                    .distinct()
-                    .toList();
-            if (!trialGates.isEmpty()) {
-                warnings.add(String.join("、", trialGates) + "按项目试用规则视为开放，实际通行以现场为准。");
-                if (trialGates.contains("西南门")) {
-                    warnings.add("西南门的历史地图数据曾标记门锁，现场锁闭时请改走其他校门。");
-                }
-            }
+            addTrialGateWarnings(warnings, connectors, plans);
             return new JourneyResponse(requestId, JourneyStatus.SUCCEEDED, plans, queriedAt,
                     campusDataVersion, providerName, warnings);
         }
         if (!anySearchCompleted && !failures.isEmpty()) {
             throw mapAllFailures(failures, requestId, credentials != null);
         }
+        List<String> warnings = successWarnings(failures);
+        if (cutoff != null && unknownArrival) {
+            warnings.add("部分候选缺少预计到达时间，无法验证是否准时。");
+        }
         return new JourneyResponse(requestId, JourneyStatus.NO_ROUTE, List.of(), queriedAt,
-                campusDataVersion, providerName, successWarnings(failures));
+                campusDataVersion, providerName, warnings);
+    }
+
+    private TransitSearchResult searchTransit(TransitSearchRequest query, Credentials credentials) {
+        return credentials == null
+                ? transitProvider.search(query.originPoint(), query.destinationPoint(), query.departureTime(), query.preference())
+                : transitProvider.searchWithKey(query, credentials.amapKey());
+    }
+
+    /** 按配置选择候选整理策略；默认字典序，{@code PARETO} 时走多准则前沿。 */
+    private List<JourneyPlan> arrangePlans(List<JourneyPlan> candidates, TransitPreference preference) {
+        if ("PARETO".equalsIgnoreCase(rankingMode)) {
+            return JourneyPlanPareto.arrange(candidates, preference);
+        }
+        return JourneyPlanRanking.arrange(candidates, preference);
     }
 
     private JourneyResponse planCityRoute(PlaceCandidate origin, PlaceCandidate destination, TransitPoint originPoint,
@@ -349,7 +619,7 @@ public class JourneyService {
                     requestId, credentials != null);
         }
         List<JourneyPlan> candidates = result.status() == TransitStatus.NO_ROUTE ? List.of() : result.plans().stream()
-                .filter(selection.accepts())
+                .filter(plan -> !selection.metroOnly() || isTimedMetroRoute(plan))
                 .map(plan -> buildPlan(origin, destination, null, result, plan, departure, queriedAt, null))
                 .toList();
         JourneyStatus status = candidates.isEmpty() ? JourneyStatus.NO_ROUTE : JourneyStatus.SUCCEEDED;
@@ -359,31 +629,12 @@ public class JourneyService {
 
     /** 会合比较需要已知总耗时，并至少乘坐一段地铁。 */
     private boolean isTimedMetroRoute(TransitPlan plan) {
-        if (plan.durationSeconds() == null || plan.durationSeconds() < 0) {
-            return false;
-        }
-        boolean hasMetro = false;
-        for (TransitSegment segment : plan.segments()) {
-            String mode = normalizeMode(segment.mode());
-            if ("WALK".equals(mode)) {
-                continue;
-            }
-            // 按线路类型确认地铁，避免名称含“地铁”的公交接驳线被纳入比较。
-            if (!"METRO".equals(mode) || segment.lines().isEmpty()
-                    || segment.lines().stream().anyMatch(line -> !"地铁线路".equals(line.type())
-                            && !"地铁".equals(line.type()))) {
-                return false;
-            }
-            hasMetro = true;
-        }
-        return hasMetro;
+        return plan.durationSeconds() != null && plan.durationSeconds() >= 0 && metroOnly(plan);
     }
 
     private TransitSearchResult searchTransit(TransitPoint origin, TransitPoint destination, OffsetDateTime departure,
                                               TransitPreference preference, Credentials credentials) {
-        return credentials == null ? transitProvider.search(origin, destination, departure, preference)
-                : transitProvider.searchWithKey(new TransitSearchRequest(origin, destination, departure, preference),
-                        credentials.amapKey());
+        return searchTransit(new TransitSearchRequest(origin, destination, departure, preference), credentials);
     }
 
     private JourneyPlan buildPlan(PlaceCandidate origin,
@@ -566,6 +817,7 @@ public class JourneyService {
                     + (stationPart == null ? "" : "：" + stationPart);
             case "RAILWAY" -> "乘坐铁路" + (line == null || line.name() == null ? "" : line.name())
                     + (stationPart == null ? "" : "：" + stationPart);
+            case "TAXI_WAIT" -> "在校门外等车（固定预估）";
             case "TAXI" -> "乘坐出租车" + (stationPart == null ? "" : "：" + stationPart);
             default -> "城市交通" + (stationPart == null ? "" : "：" + stationPart);
         };
@@ -624,6 +876,21 @@ public class JourneyService {
         return warnings;
     }
 
+    private void addTrialGateWarnings(List<String> warnings, List<CampusConnector> gates, List<JourneyPlan> plans) {
+        List<String> trialGates = gates.stream()
+                .filter(connector -> CampusConnectorService.PROJECT_ASSUMED_OPEN.equals(connector.verificationStatus()))
+                .filter(connector -> plans.stream().anyMatch(plan -> connector.gateId().equals(plan.gateId())))
+                .map(CampusConnector::gateName)
+                .distinct()
+                .toList();
+        if (!trialGates.isEmpty()) {
+            warnings.add(String.join("、", trialGates) + "按项目试用规则视为开放，实际通行以现场为准。");
+            if (trialGates.contains("西南门")) {
+                warnings.add("西南门的历史地图数据曾标记门锁，现场锁闭时请改走其他校门。");
+            }
+        }
+    }
+
     private JourneyApiException mapAllFailures(List<ProviderFailure> failures, String requestId, boolean personal) {
         ProviderFailure primary = failures.get(0);
         boolean timeout = failures.stream().anyMatch(f -> f.code() == TransitErrorCode.NETWORK_TIMEOUT);
@@ -674,8 +941,14 @@ public class JourneyService {
     private CampusConnectorService.Resolution resolveConnectors(String originId,
                                                                OffsetDateTime departure,
                                                                String requestId) {
+        return resolveConnectors(originId, departure, requestId, false);
+    }
+
+    private CampusConnectorService.Resolution resolveConnectors(String originId, OffsetDateTime departure,
+                                                                String requestId, boolean atExit) {
         try {
-            return connectorService.resolve(originId, departure);
+            return atExit ? connectorService.resolveAtExit(originId, departure)
+                    : connectorService.resolve(originId, departure);
         } catch (PlaceNotFoundException ex) {
             throw new JourneyApiException(HttpStatus.NOT_FOUND, "PLACE_NOT_FOUND",
                     ex.getMessage(), false, requestId);
@@ -894,11 +1167,7 @@ public class JourneyService {
     record MeetingOrigins(PlaceCandidate campus, PlaceCandidate city, List<CampusConnector> connectors,
                           JourneyResponse reference, TransitSelection selection) {}
 
-    private record TransitSelection(TransitPreference preference, Predicate<TransitPlan> accepts, TransitPacer pacer) {
-        TransitSelection(TransitPreference preference, Predicate<TransitPlan> accepts) {
-            this(preference, accepts, null);
-        }
-
+    private record TransitSelection(TransitPreference preference, boolean metroOnly, TransitPacer pacer) {
         void awaitTransitSlot(String requestId) {
             if (pacer != null) {
                 try {
@@ -930,6 +1199,8 @@ public class JourneyService {
             TimeUnit.NANOSECONDS.sleep(delay);
         }
     }
+
+    private record ModeLookup(CampusConnector gate, JourneyModes.Mode mode, TransitPoint from, OffsetDateTime exitTime) {}
 
     // 校园起点通过校门接驳，只有城市起点会直接提供给高德。
     private record RoutePlaces(PlaceCandidate origin, PlaceCandidate destination, TransitPoint cityOriginPoint,

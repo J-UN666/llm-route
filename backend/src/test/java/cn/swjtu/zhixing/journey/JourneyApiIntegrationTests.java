@@ -16,6 +16,7 @@ import cn.swjtu.zhixing.assistant.AssistantProperties;
 import cn.swjtu.zhixing.assistant.ModelToolCall;
 import cn.swjtu.zhixing.assistant.ToolCallingClient;
 import cn.swjtu.zhixing.assistant.ToolCallingResponse;
+import cn.swjtu.zhixing.transit.AmapRoadProvider;
 import cn.swjtu.zhixing.transit.TransitGeometry;
 import cn.swjtu.zhixing.transit.CoordinateConverter;
 import cn.swjtu.zhixing.transit.TransitLine;
@@ -174,6 +175,9 @@ class JourneyApiIntegrationTests {
     private TransitProvider transitProvider;
 
     @MockitoBean
+    private AmapRoadProvider roadProvider;
+
+    @MockitoBean
     private ToolCallingClient assistantModel;
 
     @MockitoSpyBean
@@ -203,6 +207,62 @@ class JourneyApiIntegrationTests {
                             OffsetDateTime.parse("2026-11-16T01:20:00Z"), requested, rounded, roundingWait,
                             plans.isEmpty() ? TransitStatus.NO_ROUTE : TransitStatus.OK, plans);
                 });
+    }
+
+    @Test
+    void latestDepartureAcceptsBusRoutesAndFiltersLateArrivals() throws Exception {
+        stubProviderPlans(List.of(
+                cityPlan("准时公交", "BUS", 900, 250, 0),
+                meetingCandidate("较慢地铁", "地铁线路", 3_600, 12_000)));
+        OffsetDateTime start = OffsetDateTime.now(BUSINESS_ZONE).plusDays(1).truncatedTo(ChronoUnit.MINUTES);
+
+        MvcResult result = mockMvc.perform(post("/api/journeys/latest-departure")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("originId", LIBRARY, "destinationId", TIENS,
+                                "searchFrom", start.toString(), "arriveBy", start.plusMinutes(40).toString(),
+                                "preference", "RECOMMENDED", "bufferMinutes", 2, "maxSamples", 1))))
+                .andExpect(status().isOk()).andReturn();
+
+        JsonNode reply = objectMapper.readTree(result.getResponse().getContentAsString());
+        assertThat(OffsetDateTime.parse(reply.path("latestFeasibleDeparture").asText())).isEqualTo(start);
+        assertThat(reply.path("providerCalls").asInt()).isEqualTo(GATE_COUNT);
+        JsonNode sample = reply.path("samples").get(0);
+        assertThat(sample.path("status").asText()).isEqualTo("FEASIBLE");
+        assertThat(sample.path("plans").valueStream().toList()).hasSize(1);
+        assertThat(sample.path("plans").toString()).contains("准时公交").doesNotContain("较慢地铁");
+    }
+
+    @Test
+    void modeQueryReturnsOnlyTheFastestAvailableRoutePerMode() throws Exception {
+        stubProviderPlans(List.of(meetingCandidate("较慢地铁", "地铁线路", 900, 12_000),
+                meetingCandidate("较快地铁", "地铁线路", 800, 10_000)));
+        when(roadProvider.search(any(), any(), any(), any(), any())).thenAnswer(invocation -> {
+            AmapRoadProvider.Mode mode = invocation.getArgument(0);
+            OffsetDateTime departure = invocation.getArgument(3);
+            List<TransitPlan> plans = java.util.stream.Stream.of(900, 800).map(seconds -> {
+                var segment = new TransitSegment(mode.name(), seconds, 100, null,
+                        null, List.of(), null, "TEST_AMAP");
+                return new TransitPlan(seconds, 100, 0, null, List.of(segment), "TEST_AMAP");
+            }).toList();
+            return new TransitSearchResult("AMAP", departure, departure, departure,
+                    0, TransitStatus.OK, plans);
+        });
+
+        MvcResult result = mockMvc.perform(post("/api/journeys/by-mode")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("originId", LIBRARY, "destinationId", TIENS,
+                                "gateId", "campus_gate_east", "departureTime", DEPARTURE))))
+                .andExpect(status().isOk()).andReturn();
+
+        JsonNode reply = objectMapper.readTree(result.getResponse().getContentAsString());
+        assertThat(reply.path("status").asText()).isEqualTo("SUCCEEDED");
+        List<JsonNode> plans = reply.path("plans").valueStream().toList();
+        assertThat(plans).extracting(plan -> plan.path("mode").asText()).containsExactly("TAXI", "METRO", "WALK");
+        assertThat(plans.get(1).path("route").toString()).contains("较快地铁").doesNotContain("较慢地铁");
+        for (int index : List.of(0, 2)) {
+            JsonNode road = plans.get(index).path("route").path("segments").get(1);
+            assertThat(road.path("durationSeconds").asInt()).isEqualTo(800);
+        }
     }
 
     @Test
