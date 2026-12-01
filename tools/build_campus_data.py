@@ -6,6 +6,14 @@
 """
 import json, os, sys, io, math
 
+from build_campus_connectors import (
+    LOCKED_SOUTHWEST_GATE,
+    WEST_TURNSTILE_EXIT_NODE,
+    WEST_TURNSTILE_ID,
+    WEST_TURNSTILE_SOURCE_REF,
+    add_west_turnstile_link,
+)
+
 sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8', errors='replace')
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -19,10 +27,11 @@ def load(p):
         return json.load(f)
 
 
-nodes = load('cleaned/graph_nodes_candidates.json')
+nodes = [node for node in load('cleaned/graph_nodes_candidates.json')
+         if node['node_id'] != LOCKED_SOUTHWEST_GATE]
 edges = load('cleaned/graph_edges_candidates.json')
-gates = load('cleaned/campus_gate_candidates.json')
-places = load('cleaned/osm_campus_places.json')
+gates = [gate for gate in load('cleaned/campus_gate_candidates.json') if gate['gate_id'] != LOCKED_SOUTHWEST_GATE]
+places = [place for place in load('cleaned/osm_campus_places.json') if place['place_id'] != LOCKED_SOUTHWEST_GATE]
 buildings_gj = load('geojson/osm_buildings.geojson')
 boundary_gj = load('geojson/osm_campus_boundary.geojson')
 transit = load('cleaned/nearby_transit_osm.json')
@@ -37,6 +46,7 @@ summary = load('dataset_summary.json')
 unverified = load('待核实清单.json')
 
 # ---------- 节点索引 ----------
+add_west_turnstile_link(nodes, edges)
 node_ids = [n['node_id'] for n in nodes]
 nidx = {nid: i for i, nid in enumerate(node_ids)}
 
@@ -178,6 +188,22 @@ gate_list.append({
     'nodeIds': west_node_ids,
     'routeNodeId': west_route_node_id,
     'sourceIds': [west_label['source_id'], west_route_node['source_id']],
+})
+
+west_turnstile = barriers_by_id[WEST_TURNSTILE_EXIT_NODE]
+if west_turnstile['barrier'] != 'turnstile':
+    raise ValueError('西门旋转门应对应 OSM turnstile 节点')
+gate_list.append({
+    'id': WEST_TURNSTILE_ID,
+    'n': '西门旋转门',
+    'x': west_turnstile['longitude'],
+    'y': west_turnstile['latitude'],
+    'bd': west_turnstile['boundary_distance_m'],
+    'pass': '24小时开放',
+    'nodeIds': [WEST_TURNSTILE_EXIT_NODE],
+    'routeNodeId': WEST_TURNSTILE_EXIT_NODE,
+    'routeNodes': [{'direction': 'out', 'nodeId': WEST_TURNSTILE_EXIT_NODE, 'modes': ['walk']}],
+    'sourceIds': [west_turnstile['source_id'], WEST_TURNSTILE_SOURCE_REF],
 })
 
 # ---------- 周边交通点 ----------

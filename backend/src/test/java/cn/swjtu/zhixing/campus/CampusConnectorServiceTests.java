@@ -64,7 +64,8 @@ class CampusConnectorServiceTests {
         assertThat(resolution.unavailable()).isEmpty();
         assertThat(resolution.available()).extracting(CampusConnector::gateId)
                 .containsExactlyInAnyOrder("campus_gate_east", "campus_gate_west", "osm_node_2178309445",
-                        "osm_node_2178323767", "osm_node_8386702126", "osm_node_9893305424");
+                        "osm_node_2178323767", "osm_node_8386702126",
+                        "campus_gate_west_turnstile");
     }
 
     @Test
@@ -96,7 +97,7 @@ class CampusConnectorServiceTests {
     }
 
     @Test
-    void approvedEastGateConnectorsAreUnrestrictedByTime() {
+    void eastGateAndWestTurnstileConnectorsAreAvailableAcrossMidnight() {
         for (String origin : List.of("osm_way_1098786977", "osm_way_1099340057")) {
             for (String time : List.of("2026-11-19T23:55:00+08:00", "2026-11-20T00:05:00+08:00")) {
                 List<CampusConnector> connectors = connectorService.getAvailableConnectors(origin, OffsetDateTime.parse(time));
@@ -107,6 +108,13 @@ class CampusConnectorServiceTests {
                     assertThat(connector.accessRules().pedestrianAccess()).isEqualTo("PERMITTED");
                     assertThat(connector.accessRules().timeRestrictions()).isEmpty();
                 });
+                assertThat(connectors).filteredOn(c -> c.gateId().equals("campus_gate_west_turnstile"))
+                        .singleElement().satisfies(connector -> {
+                            assertThat(connector.accessRules().gateOpenHours()).isEqualTo("24小时开放");
+                            assertThat(connector.accessRules().gateOpenHoursStatus()).isEqualTo("APPLICATION_VERIFIED");
+                            assertThat(connector.accessRules().pedestrianAccess()).isEqualTo("PERMITTED");
+                            assertThat(connector.accessRules().timeRestrictions()).isEmpty();
+                        });
             }
         }
     }
@@ -116,7 +124,7 @@ class CampusConnectorServiceTests {
         CampusConnectorService.Resolution resolution = connectorService.resolve("osm_way_1098786977", DEPARTURE);
         assertThat(resolution.originId()).isEqualTo("osm_way_1098786977");
         assertThat(resolution.originKind()).isEqualTo("CAMPUS");
-        assertThat(resolution.dataVersion()).isEqualTo("2026-11-20.1");
+        assertThat(resolution.dataVersion()).isEqualTo("2026-12-01.2");
         assertThat(resolution.available()).hasSize(6);
         assertThat(connectorService.getAvailableConnectors("osm_way_1098786977", DEPARTURE))
                 .isEqualTo(resolution.available());

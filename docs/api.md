@@ -14,13 +14,14 @@
 
 地点字段包括 `id/name/kind/category/address/aliases/routingReady/unavailableReason/verificationStatus/displayPosition/routingPosition/dataVersion/sourceRefs`。位置包含 `pointId/longitude/latitude/coordinateSystem/positionRole`。高德位置使用 `GCJ-02`。在线终点优先使用高德入口（`AMAP_POI_ENTRANCE`），缺入口时使用有效的地点标注点（`AMAP_POI_LOCATION`）。东门的 `amap_walk_endpoint` 是高德步行末端，`routingPosition` 是用于城市段衔接的 WGS84 出校点。
 
-图书馆、天佑斋 1 号楼各有六座校门可选。接驳返回出校点、轨迹、距离、耗时和数据依据。`APPLICATION_VERIFIED` 表示团队确认的接驳，`PROJECT_ASSUMED_OPEN` 表示配置启用的路网接驳。`gateOpenHoursStatus=PROJECT_ASSUMED_UNRESTRICTED` 表示算路时段不限。无可用接驳时返回 422 `NO_APPROVED_CONNECTOR` 及原因。
+图书馆、天佑斋 1 号楼各有六个出校点。西门旋转门位于兴业北街站 D2 附近步桥的校内侧，从菁华路垂直接入，供步行出校，24 小时开放。接驳返回出校点、轨迹、距离、耗时和数据依据。`APPLICATION_VERIFIED` 表示团队确认的接驳，`PROJECT_ASSUMED_OPEN` 表示配置启用的路网接驳。`gateOpenHoursStatus=PROJECT_ASSUMED_UNRESTRICTED` 表示算路时段不限。无可用接驳时返回 422 `NO_APPROVED_CONNECTOR` 及原因。
 
 | 名称 | 稳定 ID |
 |---|---|
 | 图书馆 | `osm_way_1098786977` |
 | 天佑斋1号楼 | `osm_way_1099340057` |
 | 东门 | `campus_gate_east` |
+| 西门旋转门 | `campus_gate_west_turnstile` |
 | 天府广场 / 春熙路 / 成都东客站 | `C01` / `C02` / `C03` |
 | 成都站 / 宽窄巷子 | `C04` / `C08` |
 

@@ -33,7 +33,7 @@ NODES_PATH = CLEANED_DIR / "graph_nodes_candidates.json"
 EDGES_PATH = CLEANED_DIR / "graph_edges_candidates.json"
 OUTPUT_PATH = REPO_ROOT / "backend" / "src" / "main" / "resources" / "data" / "campus-connectors.json"
 
-DATA_VERSION = "2026-11-20.1"
+DATA_VERSION = "2026-12-01.2"
 TRIAL_SOURCE_REF = "PROJECT_ALL_GATES_TRIAL_2026_11_20"
 GATE_ROUTING_BASIS = "步行出校纳入路线规划。"
 CAMPUS_WEB_PATH = REPO_ROOT / "web" / "data" / "campus.json"
@@ -58,13 +58,20 @@ EAST_GATE_ID = "campus_gate_east"
 EAST_GATE_NAME = "东门"
 EAST_GATE_INBOUND_NODE = "osm_node_4150911420"
 EAST_GATE_OUTBOUND_NODE = "osm_node_13469658219"
+LOCKED_SOUTHWEST_GATE = "osm_node_9893305424"
+
+WEST_TURNSTILE_ID = "campus_gate_west_turnstile"
+WEST_TURNSTILE_EXIT_NODE = "osm_node_10058069707"
+WEST_TURNSTILE_ROAD_NODE = "campus_node_jinghua_west_turnstile"
+WEST_TURNSTILE_ROAD_EDGE = "osm_edge_413859296_16"
+WEST_TURNSTILE_SOURCE_REF = "USER_WEST_TURNSTILE_2026_12_01"
 
 GATE_KEYS = {
     "osm_node_2178309445": "south",
     "osm_node_2178323767": "northwest",
     "osm_node_8386702126": "wind_tunnel",
-    "osm_node_9893305424": "southwest",
     "campus_gate_west": "west",
+    WEST_TURNSTILE_ID: "west_turnstile",
 }
 
 LIBRARY_SEGMENT_DESCRIPTIONS = [
@@ -121,6 +128,47 @@ def haversine_m(lon1: float, lat1: float, lon2: float, lat2: float) -> float:
     return 2 * EARTH_RADIUS_M * math.asin(math.sqrt(a))
 
 
+def add_west_turnstile_link(nodes, edges):
+    """在应用路网上把旋转门沿垂线接到菁华路，来源路网保持原样。"""
+    coordinates = {node["node_id"]: (node["longitude"], node["latitude"]) for node in nodes}
+    road_index, road = next((index, edge) for index, edge in enumerate(edges)
+                            if edge["edge_id"] == WEST_TURNSTILE_ROAD_EDGE)
+    start_id, end_id = road["from_node_id"], road["to_node_id"]
+    start_lon, start_lat = coordinates[start_id]
+    end_lon, end_lat = coordinates[end_id]
+    gate_lon, gate_lat = coordinates[WEST_TURNSTILE_EXIT_NODE]
+    # 局部等距近似下，先把经度差换算到与纬度差相同的尺度，再求垂足。
+    scale = math.cos(math.radians(gate_lat))
+    dx, dy = (end_lon - start_lon) * scale, end_lat - start_lat
+    offset = ((gate_lon - start_lon) * scale * dx + (gate_lat - start_lat) * dy) / (dx * dx + dy * dy)
+    if not 0 < offset < 1:
+        raise ValueError("西门旋转门的垂足不在指定菁华路路段内")
+    junction = (round(start_lon + offset * (end_lon - start_lon), 7), round(start_lat + offset * dy, 7))
+    nodes.append({"node_id": WEST_TURNSTILE_ROAD_NODE, "longitude": junction[0], "latitude": junction[1]})
+    edges[road_index:road_index + 1] = [
+        {**road, "edge_id": f"{WEST_TURNSTILE_ROAD_EDGE}_a", "to_node_id": WEST_TURNSTILE_ROAD_NODE,
+         "length_m": haversine_m(*coordinates[start_id], *junction)},
+        {**road, "edge_id": f"{WEST_TURNSTILE_ROAD_EDGE}_b", "from_node_id": WEST_TURNSTILE_ROAD_NODE,
+         "length_m": haversine_m(*junction, *coordinates[end_id])},
+    ]
+    link = {
+        "edge_id": "campus_edge_west_turnstile_link",
+        "from_node_id": WEST_TURNSTILE_ROAD_NODE,
+        "to_node_id": WEST_TURNSTILE_EXIT_NODE,
+        "osm_way_id": None,
+        "name": "西门旋转门接驳步道",
+        "highway": "footway",
+        "length_m": haversine_m(*junction, gate_lon, gate_lat),
+        "walk_permission": "unspecified",
+        "access": None,
+        "bridge": None,
+        "crosses_campus_boundary": False,
+        "source_id": WEST_TURNSTILE_SOURCE_REF,
+    }
+    edges.append(link)
+    return link
+
+
 def build_graph(nodes, edges):
     adjacency = {}
     for edge in edges:
@@ -130,6 +178,8 @@ def build_graph(nodes, edges):
             continue  # 校园接驳止于校门出校点
         start = edge["from_node_id"]
         end = edge["to_node_id"]
+        if start not in nodes or end not in nodes:
+            continue
         adjacency.setdefault(start, []).append((end, edge))
         adjacency.setdefault(end, []).append((start, edge))
     return adjacency
@@ -180,6 +230,7 @@ def group_segments(edges_on_path):
                 "key": key,
                 "edge_ids": [edge["edge_id"]],
                 "osm_way_ids": {edge["osm_way_id"]},
+                "source_id": edge["source_id"],
                 "node_ids": [start, end],
                 "length_m": edge["length_m"],
                 "highway": edge["highway"],
@@ -222,6 +273,11 @@ def make_segments(nodes, groups, descriptions, gate_lane_last: bool, *, trial=Fa
         if trial and status != "PROHIBITED":
             status = "ASSUMED_OPEN"
             note = f"OSM：walk_permission={group['walk_permission']}，access={group['access']}。"
+        refs = ["S04", TRIAL_SOURCE_REF] if trial else ["S04", TEAM_SOURCE_REF, DEMO_RULE_REF]
+        if group["source_id"] == WEST_TURNSTILE_SOURCE_REF:
+            description = "从菁华路垂直接入西门旋转门"
+            note = "用户确认可从菁华路步行出校；接驳线按垂足估算。"
+            refs = [WEST_TURNSTILE_SOURCE_REF]
         seconds = math.ceil(round(group["length_m"], 2) / WALKING_SPEED_MPS)
         duration_sum += seconds
         geometry = make_geometry(nodes, group["node_ids"])
@@ -247,8 +303,8 @@ def make_segments(nodes, groups, descriptions, gate_lane_last: bool, *, trial=Fa
             "passabilityStatus": status,
             "passabilityNote": note,
             "geometry": geometry,
-            "osmWayIds": sorted(str(way) for way in group["osm_way_ids"]),
-            "sourceRefs": ["S04", TRIAL_SOURCE_REF] if trial else ["S04", TEAM_SOURCE_REF, DEMO_RULE_REF],
+            "osmWayIds": sorted(str(way) for way in group["osm_way_ids"] if way is not None),
+            "sourceRefs": refs,
         })
     return segments, duration_sum
 
@@ -372,8 +428,10 @@ def trial_connector(nodes, path, origin, gate):
     if gate_id == "campus_gate_west":
         basis.append("2026-11-20 高德步行规划至交大兴业北街站 D2 口，项目出校路网点出发约 377 米，西门展示点出发约 316 米。")
         refs.extend(["https://www.amap.com/place/BX10030840", "https://lbs.amap.com/api/webservice/guide/api/direction/"])
-    if gate_id == "osm_node_9893305424":
-        basis.append("OSM 历史标记：locked=yes。")
+    turnstile = gate_id == WEST_TURNSTILE_ID
+    if turnstile:
+        basis.append("用户确认可步行出校；按菁华路垂足建立校内接驳。")
+        refs.append(WEST_TURNSTILE_SOURCE_REF)
     return {
         "id": connector_id,
         "originId": origin_id,
@@ -388,17 +446,17 @@ def trial_connector(nodes, path, origin, gate):
         "durationSeconds": seconds,
         "durationBasis": DURATION_BASIS,
         "verificationStatus": "PROJECT_ASSUMED_OPEN",
-        "verificationMethod": "OSM 步行路网估算",
+        "verificationMethod": "OSM 步行路网和菁华路垂直接驳估算" if turnstile else "OSM 步行路网估算",
         "verificationBasis": basis,
-        "missingEvidence": ["实际人行通行与开放时段"],
+        "missingEvidence": [] if turnstile else ["实际人行通行与开放时段"],
         "accessRules": {
             "direction": "OUTBOUND",
-            "pedestrianAccess": "ASSUMED_OPEN",
-            "pedestrianAccessBasis": GATE_ROUTING_BASIS,
-            "gateOpenHours": "算路时段不限",
-            "gateOpenHoursStatus": "PROJECT_ASSUMED_UNRESTRICTED",
+            "pedestrianAccess": "PERMITTED" if turnstile else "ASSUMED_OPEN",
+            "pedestrianAccessBasis": "用户确认此处可步行出校。" if turnstile else GATE_ROUTING_BASIS,
+            "gateOpenHours": "24小时开放" if turnstile else "算路时段不限",
+            "gateOpenHoursStatus": "APPLICATION_VERIFIED" if turnstile else "PROJECT_ASSUMED_UNRESTRICTED",
             "timeRestrictions": [],
-            "timeRestrictionBasis": "算路时段不限。",
+            "timeRestrictionBasis": "用户确认24小时开放。" if turnstile else "算路时段不限。",
         },
         "sourceRefs": refs,
         "unavailableReasonCode": None,
@@ -471,10 +529,12 @@ def validate_connectors(connectors, gates, origins):
 
 
 def main():
-    nodes_list = load_json(NODES_PATH)
+    nodes_list = [node for node in load_json(NODES_PATH) if node["node_id"] != LOCKED_SOUTHWEST_GATE]
     edges = load_json(EDGES_PATH)
+    turnstile_link = add_west_turnstile_link(nodes_list, edges)
     nodes = {node["node_id"]: node for node in nodes_list}
-    adjacency = build_graph(nodes, edges)
+    # 旋转门短接驳只追加到对应出校路线，避免其他路线借道校门。
+    adjacency = build_graph(nodes, (edge for edge in edges if edge is not turnstile_link))
 
     _, library_path = shortest_path(adjacency, nodes, LIBRARY_ACCESS_NODE, EAST_GATE_OUTBOUND_NODE)
     _, dorm1_path = shortest_path(adjacency, nodes, DORM1_ACCESS_NODE, EAST_GATE_OUTBOUND_NODE)
@@ -510,14 +570,19 @@ def main():
     connectors = [library_connector, dorm1_connector]
     for origin in origins:
         for gate in gates:
-            if gate["id"] != EAST_GATE_ID:
+            if gate["id"] not in (EAST_GATE_ID, WEST_TURNSTILE_ID):
                 _, path = shortest_path(adjacency, nodes, origin[3], gate.get("routeNodeId", gate["id"]))
                 connectors.append(trial_connector(nodes, path, origin, gate))
+    turnstile = next(gate for gate in gates if gate["id"] == WEST_TURNSTILE_ID)
+    for origin in origins:
+        _, path = shortest_path(adjacency, nodes, origin[3], WEST_TURNSTILE_ROAD_NODE)
+        path.append((WEST_TURNSTILE_ROAD_NODE, WEST_TURNSTILE_EXIT_NODE, turnstile_link))
+        connectors.append(trial_connector(nodes, path, origin, turnstile))
     validate_connectors(connectors, gates, origins)
 
     payload = {
         "dataVersion": DATA_VERSION,
-        "description": f"图书馆和天佑斋1号楼至六座校门的步行接驳，耗时按 {WALKING_SPEED_MPS} m/s 估算。",
+        "description": f"图书馆和天佑斋1号楼至六个出校点的步行接驳，耗时按 {WALKING_SPEED_MPS} m/s 估算。",
         "connectors": connectors,
     }
     OUTPUT_PATH.parent.mkdir(parents=True, exist_ok=True)
@@ -540,7 +605,7 @@ def main():
                     f"    {segment['segmentId']} order={segment['order']:>2} "
                     f"len={segment['lengthMeters']:>7.2f} sec={segment['durationSeconds']:>4} "
                     f"status={segment['passabilityStatus']:<18} highway={segment['highway']:<13} "
-                    f"way={segment['osmWayIds'][0]}"
+                    f"way={next(iter(segment['osmWayIds']), '应用接驳')}"
                 )
         else:
             print(f"- {connector['id']}: status={status} reason={connector['unavailableReasonCode']}")

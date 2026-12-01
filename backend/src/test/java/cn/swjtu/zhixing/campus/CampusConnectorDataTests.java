@@ -18,7 +18,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.core.io.ClassPathResource;
 
 /**
- * 校验 W1-05 应用层接驳 JSON 自身的不变量，并与 S04 路网节点交叉核对（验收 A/B）。
+ * 校验应用层接驳 JSON 的不变量，并与 S04 路网和应用接入节点交叉核对。
  *
  * <p>不启动 Spring：直接读 classpath 数据与 source-data 中的 graph 节点，任何 0/缺失值都按错误处理，
  * 避免“脚本正常退出”代替行为验收。</p>
@@ -28,13 +28,15 @@ class CampusConnectorDataTests {
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final double EARTH_RADIUS_METERS = 6_371_008.8;
     private static final String WALKING_SPEED_BASIS = "1.33 m/s";
+    private static final String TURNSTILE_ROAD_NODE = "campus_node_jinghua_west_turnstile";
 
     private static final List<String> EXPECTED_CONNECTOR_IDS = List.of(
             "connector_library_east_gate", "connector_dorm1_east_gate",
             "connector_library_south_gate", "connector_library_northwest_gate", "connector_library_wind_tunnel_gate",
-            "connector_library_southwest_gate", "connector_library_west_gate",
+            "connector_library_west_gate",
             "connector_dorm1_south_gate", "connector_dorm1_northwest_gate", "connector_dorm1_wind_tunnel_gate",
-            "connector_dorm1_southwest_gate", "connector_dorm1_west_gate");
+            "connector_dorm1_west_gate",
+            "connector_library_west_turnstile_gate", "connector_dorm1_west_turnstile_gate");
     /** 用户确认通行并按演示规则审核可用的两条接驳。 */
     private static final List<String> APPROVED_DEMO_CONNECTOR_IDS = List.of(
             "connector_library_east_gate",
@@ -61,11 +63,22 @@ class CampusConnectorDataTests {
             graphNodesById.put(node.get("node_id").asText(), node);
         }
         assertThat(graphNodesById).hasSizeGreaterThan(1200);
+        Path campusWebPath = TestDataRoot.repoRoot().resolve("web/data/campus.json");
+        JsonNode campusWeb = MAPPER.readTree(Files.readString(campusWebPath));
+        JsonNode nodeIds = campusWeb.get("nodeIds");
+        for (int index = 0; index < nodeIds.size(); index++) {
+            if (TURNSTILE_ROAD_NODE.equals(nodeIds.get(index).asText())) {
+                JsonNode coordinate = campusWeb.get("nodes").get(index);
+                graphNodesById.put(TURNSTILE_ROAD_NODE, MAPPER.createObjectNode()
+                        .put("longitude", coordinate.get(0).asDouble())
+                        .put("latitude", coordinate.get(1).asDouble()));
+            }
+        }
     }
 
     @Test
     void topLevelDataVersionAndConnectorIdsAreStable() {
-        assertThat(root.get("dataVersion").asText()).isEqualTo("2026-11-20.1");
+        assertThat(root.get("dataVersion").asText()).isEqualTo("2026-12-01.2");
         assertThat(connectorsById.keySet()).containsExactlyElementsOf(EXPECTED_CONNECTOR_IDS);
         // 重启读取同版 JSON 得到相同 ID 与版本：直接重读一次比较。
         assertThat(connectorsById.keySet()).containsExactlyElementsOf(loadConnectorIdsAgain());
@@ -107,8 +120,6 @@ class CampusConnectorDataTests {
         }
         assertThat(approved).isEqualTo(2);
         assertThat(connectorsById.get("connector_library_west_gate").get("verificationStatus").asText())
-                .isEqualTo("PROJECT_ASSUMED_OPEN");
-        assertThat(connectorsById.get("connector_dorm1_southwest_gate").get("verificationStatus").asText())
                 .isEqualTo("PROJECT_ASSUMED_OPEN");
     }
 
@@ -160,8 +171,8 @@ class CampusConnectorDataTests {
                 String toId = segment.get("toPointId").asText();
                 JsonNode fromNode = graphNodesById.get(fromId);
                 JsonNode toNode = graphNodesById.get(toId);
-                assertThat(fromNode).as(id + " 分段起点必须存在于 S04 路网节点：" + fromId).isNotNull();
-                assertThat(toNode).as(id + " 分段终点必须存在于 S04 路网节点：" + toId).isNotNull();
+                assertThat(fromNode).as(id + " 分段起点必须存在于路网节点：" + fromId).isNotNull();
+                assertThat(toNode).as(id + " 分段终点必须存在于路网节点：" + toId).isNotNull();
 
                 JsonNode points = segment.get("geometry").get("points");
                 assertCoordinate(points.get(0), fromNode, id + " 分段几何起点与路网节点 " + fromId);
@@ -179,6 +190,30 @@ class CampusConnectorDataTests {
                     id + " originPoint 与路网节点");
             assertNodeCoordinate(gateExitPoint, graphNodesById.get(gateExitPoint.get("pointId").asText()),
                     id + " gateExitPoint 与路网节点");
+        }
+    }
+
+    @Test
+    void westTurnstileUsesTheSamePerpendicularLinkFromBothOrigins() {
+        for (String id : List.of("connector_library_west_turnstile_gate", "connector_dorm1_west_turnstile_gate")) {
+            JsonNode connector = connectorsById.get(id);
+            JsonNode segments = connector.get("segments");
+            JsonNode road = segments.get(segments.size() - 2);
+            JsonNode link = segments.get(segments.size() - 1);
+            assertThat(road.get("roadName").asText()).isEqualTo("菁华路");
+            assertThat(link.get("fromPointId").asText()).isEqualTo(TURNSTILE_ROAD_NODE);
+            assertThat(link.get("toPointId").asText()).isEqualTo("osm_node_10058069707");
+            JsonNode roadPoints = road.get("geometry").get("points");
+            JsonNode start = roadPoints.get(roadPoints.size() - 2);
+            JsonNode junction = roadPoints.get(roadPoints.size() - 1);
+            JsonNode gate = link.get("geometry").get("points").get(1);
+            double scale = Math.cos(Math.toRadians(gate.get(1).asDouble()));
+            double roadX = (start.get(0).asDouble() - junction.get(0).asDouble()) * scale;
+            double roadY = start.get(1).asDouble() - junction.get(1).asDouble();
+            double linkX = (gate.get(0).asDouble() - junction.get(0).asDouble()) * scale;
+            double linkY = gate.get(1).asDouble() - junction.get(1).asDouble();
+            double cosine = (roadX * linkX + roadY * linkY) / (Math.hypot(roadX, roadY) * Math.hypot(linkX, linkY));
+            assertThat(cosine).isCloseTo(0.0, within(0.001));
         }
     }
 
@@ -255,16 +290,16 @@ class CampusConnectorDataTests {
                 continue;
             }
             assertThat(connector.get("verificationStatus").asText()).isEqualTo("PROJECT_ASSUMED_OPEN");
-            assertThat(connector.get("missingEvidence")).isNotEmpty();
             assertThat(connector.get("sourceRefs").toString()).contains("PROJECT_ALL_GATES_TRIAL_2026_11_20");
             assertThat(connector.get("unavailableReasonCode").isNull()).isTrue();
-            assertThat(connector.get("accessRules").get("pedestrianAccess").asText()).isEqualTo("ASSUMED_OPEN");
+            if (!"campus_gate_west_turnstile".equals(connector.get("gateId").asText())) {
+                assertThat(connector.get("missingEvidence")).isNotEmpty();
+                assertThat(connector.get("accessRules").get("pedestrianAccess").asText()).isEqualTo("ASSUMED_OPEN");
+            }
             for (JsonNode segment : connector.get("segments")) {
                 assertThat(segment.get("passabilityStatus").asText()).isEqualTo("ASSUMED_OPEN");
             }
         }
-        assertThat(connectorsById.get("connector_dorm1_southwest_gate").get("verificationBasis").toString())
-                .contains("locked=yes");
     }
 
     @Test
@@ -303,7 +338,7 @@ class CampusConnectorDataTests {
 
     private static void assertNodeCoordinate(JsonNode actualPoint, JsonNode expectedNode, String label) {
         assertThat(actualPoint).as(label + " 缺失点位").isNotNull();
-        assertThat(expectedNode).as(label + " 在 S04 路网节点中不存在").isNotNull();
+        assertThat(expectedNode).as(label + " 在路网节点中不存在").isNotNull();
         assertThat(actualPoint.get("longitude").asDouble()).as(label + " 经度")
                 .isCloseTo(expectedNode.get("longitude").asDouble(), within(1e-7));
         assertThat(actualPoint.get("latitude").asDouble()).as(label + " 纬度")

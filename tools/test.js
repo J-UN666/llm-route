@@ -292,7 +292,7 @@ assert.strictEqual(revAlias.campus.plans[0].meters, revNL.campus.plans[0].meters
 /* 城市接驳和其他校门不回退 */
 const eastCity = agent.routeCity(eastGate, '天府广场');
 assert.ok(eastCity.ok && eastCity.options.length === 2, '东门应保留两条城市接驳');
-['南门', '西北一门', '风洞门', '西南门', '西门'].forEach(name => {
+['南门', '西北一门', '风洞门', '西门'].forEach(name => {
   const s = agent.searchPlace(name);
   assert.ok(s.hits.some(h => h.kind === 'gate' && h.name === name), name + ' 仍应可检索');
 });
@@ -303,7 +303,7 @@ const westPlan = agent.plan('四食堂到西门', {});
 assert.ok(westPlan.campus && westPlan.campus.ok, '西门仍应能生成校内路线');
 assert.strictEqual(westPlan.campus.gateNodeId, 'osm_node_11668769188', '西门应继续走既有 routeNodeId');
 
-/* 最短性：10 个 MVP 地点 × 6 个校门，以独立 Dijkstra 为基准。
+/* 最短性：10 个 MVP 地点 × 6 个出校点，以独立 Dijkstra 为基准。
  * 基准图直接由原始边构建，不使用 routing.js 的 astar/邻接表；禁行边同样排除。 */
 function buildBaselineAdj() {
   const adj = Array.from({ length: DATA.nodes.length }, () => []);
@@ -392,7 +392,18 @@ assert.strictEqual(router.adj.reduce((sum, list) => sum + list.length, 0),
 
 const baselinePairs = [];
 assert.strictEqual(DATA.mvp.length, 10, 'MVP 地点应为 10 个');
-assert.strictEqual(DATA.gates.length, 6, '校门应为 6 个');
+assert.strictEqual(DATA.gates.length, 6, '应有六个出校点');
+assert.ok(!DATA.nodeIds.includes('osm_node_9893305424'), '已锁闭的西南门不得进入路网');
+assert.ok(DATA.gates.every(g => g.n !== '西南门'), '已锁闭的西南门不得作为出校点');
+
+const turnstile = DATA.gates.find(g => g.id === 'campus_gate_west_turnstile');
+assert.strictEqual(turnstile.n, '西门旋转门');
+assert.strictEqual(router.gateRouteNodeId(turnstile), 'osm_node_10058069707');
+assert.strictEqual(router.gateRouteNodeId(turnstile, {direction: 'in'}), null);
+const turnstileJunction = DATA.nodeIds.indexOf('campus_node_jinghua_west_turnstile');
+const turnstileExit = DATA.nodeIds.indexOf(turnstile.routeNodeId);
+assert.ok(DATA.edges.some(edge => edge[0] === turnstileJunction && edge[1] === turnstileExit),
+  '旋转门应从菁华路接入');
 
 DATA.mvp.forEach(p => {
   DATA.gates.forEach(g => {
@@ -432,7 +443,7 @@ DATA.mvp.forEach(p => {
 });
 
 assert.strictEqual(baselinePairs.length, 60,
-  '10 个 MVP 地点 × 6 个校门应完成 60 组最短性对照');
+  '10 个 MVP 地点 × 6 个出校点应完成 60 组最短性对照');
 assert.strictEqual(baselinePairs.every(pair => Math.abs(pair.diff) < 1e-6), true,
   '60 组 A* 路径距离必须全部与独立 Dijkstra 基准一致');
 

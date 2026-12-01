@@ -266,6 +266,16 @@ class JourneyApiIntegrationTests {
     }
 
     @Test
+    void modeQueryRejectsRemovedSouthwestGate() throws Exception {
+        mockMvc.perform(post("/api/journeys/by-mode")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("originId", LIBRARY, "destinationId", TIENS,
+                                "gateId", "osm_node_9893305424", "departureTime", DEPARTURE))))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("CAMPUS_CONNECTOR_UNAVAILABLE"));
+    }
+
+    @Test
     void onlineSearchAndJourneyUseTheSameVerifiedEntrance() throws Exception {
         mockMvc.perform(get("/api/places").param("scope", "CITY").param("keyword", "成都博物馆"))
                 .andExpect(status().isOk())
@@ -302,7 +312,7 @@ class JourneyApiIntegrationTests {
         org.assertj.core.api.Assertions.assertThat(body.path("status").asText()).isEqualTo("SUCCEEDED");
         org.assertj.core.api.Assertions.assertThat(body.path("plans").size()).isEqualTo(1);
         org.assertj.core.api.Assertions.assertThat(body.path("campusDataVersion").asText())
-                .isEqualTo("places=2026-11-20.1;connectors=2026-11-20.1");
+                .isEqualTo("places=2026-12-01.2;connectors=2026-12-01.2");
         org.assertj.core.api.Assertions.assertThat(body.path("provider").asText()).isEqualTo("AMAP");
         JsonNode plan = body.path("plans").get(0);
         org.assertj.core.api.Assertions.assertThat(plan.path("gateId").asText()).isEqualTo("campus_gate_east");
@@ -585,7 +595,7 @@ class JourneyApiIntegrationTests {
                 departure.capture(), any(TransitPreference.class));
         List<String> points = origin.getAllValues().stream().map(TransitPoint::pointId).toList();
         assertThat(points).containsExactlyInAnyOrder(EXIT_POINT, "osm_node_11668769188", "osm_node_2178309445",
-                "osm_node_2178323767", "osm_node_8386702126", "osm_node_9893305424");
+                "osm_node_2178323767", "osm_node_8386702126", "osm_node_10058069707");
         assertThat(origin.getAllValues()).extracting(TransitPoint::coordinateSystem).containsOnly("WGS84");
         assertThat(departure.getAllValues().get(points.indexOf(EXIT_POINT)))
                 .isEqualTo(OffsetDateTime.parse("2026-11-16T09:11:04+08:00"));

@@ -56,7 +56,7 @@
     cityCode: '028',
     center: [104.0668, 30.5728],  // 成都市中心（GCJ-02）
     zoom: 11,
-    defaultOrigin: [103.9825419, 30.759961] // 犀浦校区西南门（WGS84）
+    defaultOrigin: [103.9792051, 30.7644976] // 犀浦校区西门（WGS84）
   };
 
   /* 清理粘贴时常见的脏字符：首尾空格、换行、误带的引号
@@ -1070,10 +1070,10 @@
 
     /* 起点：优先用校园数据里的西南门 */
     var D = window.__CAMPUS_DATA__;
-    var sg = D && D.gates && D.gates.filter(function (x) { return x.n === '西南门'; })[0];
-    state.origin = sg
-      ? { lng: sg.x, lat: sg.y, name: '西南门' }
-      : { lng: CFG.defaultOrigin[0], lat: CFG.defaultOrigin[1], name: '西南门' };
+    var westGate = D && D.gates && D.gates.find(function (gate) { return gate.id === 'campus_gate_west'; });
+    state.origin = westGate
+      ? { lng: westGate.x, lat: westGate.y, name: westGate.n }
+      : { lng: CFG.defaultOrigin[0], lat: CFG.defaultOrigin[1], name: '西门' };
 
     buildFAB();
 

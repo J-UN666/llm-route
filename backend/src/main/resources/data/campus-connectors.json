@@ -1,6 +1,6 @@
 {
-  "dataVersion": "2026-11-20.1",
-  "description": "图书馆和天佑斋1号楼至六座校门的步行接驳，耗时按 1.33 m/s 估算。",
+  "dataVersion": "2026-12-01.2",
+  "description": "图书馆和天佑斋1号楼至六个出校点的步行接驳，耗时按 1.33 m/s 估算。",
   "connectors": [
     {
       "id": "connector_library_east_gate",
@@ -2214,842 +2214,6 @@
       "unavailableReason": null
     },
     {
-      "id": "connector_library_southwest_gate",
-      "originId": "osm_way_1098786977",
-      "originName": "西南交通大学犀浦校区图书馆",
-      "originPoint": {
-        "pointId": "osm_node_5167087319",
-        "longitude": 103.9832456,
-        "latitude": 30.7693165,
-        "coordinateSystem": "WGS84",
-        "positionRole": "building_external_access_point"
-      },
-      "gateId": "osm_node_9893305424",
-      "gateName": "西南门",
-      "gatePoints": [
-        {
-          "pointId": "osm_node_9893305424",
-          "longitude": 103.9825419,
-          "latitude": 30.759961,
-          "coordinateSystem": "WGS84",
-          "positionRole": "gate_exit",
-          "direction": "OUTBOUND"
-        }
-      ],
-      "gateExitPoint": {
-        "pointId": "osm_node_9893305424",
-        "longitude": 103.9825419,
-        "latitude": 30.759961,
-        "coordinateSystem": "WGS84",
-        "positionRole": "gate_exit"
-      },
-      "segments": [
-        {
-          "segmentId": "connector_library_southwest_gate_01",
-          "order": 1,
-          "description": "沿生活性道路步行",
-          "fromPointId": "osm_node_5167087319",
-          "toPointId": "osm_node_2178323857",
-          "lengthMeters": 414.42,
-          "durationSeconds": 312,
-          "highway": "living_street",
-          "roadName": null,
-          "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
-          "geometry": {
-            "coordinateSystem": "WGS84",
-            "points": [
-              [
-                103.9832456,
-                30.7693165
-              ],
-              [
-                103.9834108,
-                30.7691175
-              ],
-              [
-                103.983546,
-                30.7689547
-              ],
-              [
-                103.9837472,
-                30.7686735
-              ],
-              [
-                103.9837735,
-                30.7686037
-              ],
-              [
-                103.9838315,
-                30.7684496
-              ],
-              [
-                103.9838137,
-                30.7683559
-              ],
-              [
-                103.9838032,
-                30.7683006
-              ],
-              [
-                103.9837501,
-                30.7681728
-              ],
-              [
-                103.9836758,
-                30.7680451
-              ],
-              [
-                103.9835378,
-                30.7678505
-              ],
-              [
-                103.9833919,
-                30.7677823
-              ],
-              [
-                103.983356,
-                30.7677257
-              ],
-              [
-                103.9833506,
-                30.7676473
-              ],
-              [
-                103.9834607,
-                30.7672732
-              ],
-              [
-                103.983474,
-                30.7672279
-              ],
-              [
-                103.9837261,
-                30.7667439
-              ],
-              [
-                103.9840398,
-                30.7663097
-              ],
-              [
-                103.9841124,
-                30.7662092
-              ],
-              [
-                103.9842555,
-                30.7660752
-              ]
-            ]
-          },
-          "osmWayIds": [
-            "207572445"
-          ],
-          "sourceRefs": [
-            "S04",
-            "PROJECT_ALL_GATES_TRIAL_2026_11_20"
-          ]
-        },
-        {
-          "segmentId": "connector_library_southwest_gate_02",
-          "order": 2,
-          "description": "沿自行车/步行通道步行",
-          "fromPointId": "osm_node_2178323857",
-          "toPointId": "osm_node_2178309358",
-          "lengthMeters": 21.74,
-          "durationSeconds": 17,
-          "highway": "cycleway",
-          "roadName": null,
-          "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
-          "geometry": {
-            "coordinateSystem": "WGS84",
-            "points": [
-              [
-                103.9842555,
-                30.7660752
-              ],
-              [
-                103.9841984,
-                30.7660298
-              ],
-              [
-                103.9840885,
-                30.7659424
-              ]
-            ]
-          },
-          "osmWayIds": [
-            "207572459"
-          ],
-          "sourceRefs": [
-            "S04",
-            "PROJECT_ALL_GATES_TRIAL_2026_11_20"
-          ]
-        },
-        {
-          "segmentId": "connector_library_southwest_gate_03",
-          "order": 3,
-          "description": "沿自行车/步行通道步行",
-          "fromPointId": "osm_node_2178309358",
-          "toPointId": "osm_node_5192904064",
-          "lengthMeters": 16.64,
-          "durationSeconds": 13,
-          "highway": "cycleway",
-          "roadName": "X桥",
-          "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
-          "geometry": {
-            "coordinateSystem": "WGS84",
-            "points": [
-              [
-                103.9840885,
-                30.7659424
-              ],
-              [
-                103.9840842,
-                30.7659189
-              ],
-              [
-                103.9840771,
-                30.7659001
-              ],
-              [
-                103.9840644,
-                30.7658713
-              ],
-              [
-                103.9840522,
-                30.765849
-              ],
-              [
-                103.984039,
-                30.7658276
-              ],
-              [
-                103.9840202,
-                30.7658067
-              ]
-            ]
-          },
-          "osmWayIds": [
-            "535905490"
-          ],
-          "sourceRefs": [
-            "S04",
-            "PROJECT_ALL_GATES_TRIAL_2026_11_20"
-          ]
-        },
-        {
-          "segmentId": "connector_library_southwest_gate_04",
-          "order": 4,
-          "description": "沿自行车/步行通道步行",
-          "fromPointId": "osm_node_5192904064",
-          "toPointId": "osm_node_2178310048",
-          "lengthMeters": 16.88,
-          "durationSeconds": 13,
-          "highway": "cycleway",
-          "roadName": "X桥",
-          "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
-          "geometry": {
-            "coordinateSystem": "WGS84",
-            "points": [
-              [
-                103.9840202,
-                30.7658067
-              ],
-              [
-                103.9840009,
-                30.7657839
-              ],
-              [
-                103.9839805,
-                30.765756
-              ],
-              [
-                103.9839668,
-                30.7657272
-              ],
-              [
-                103.9839572,
-                30.7656992
-              ],
-              [
-                103.9839508,
-                30.7656694
-              ]
-            ]
-          },
-          "osmWayIds": [
-            "535905493"
-          ],
-          "sourceRefs": [
-            "S04",
-            "PROJECT_ALL_GATES_TRIAL_2026_11_20"
-          ]
-        },
-        {
-          "segmentId": "connector_library_southwest_gate_05",
-          "order": 5,
-          "description": "沿自行车/步行通道步行",
-          "fromPointId": "osm_node_2178310048",
-          "toPointId": "osm_node_5192820107",
-          "lengthMeters": 18.59,
-          "durationSeconds": 14,
-          "highway": "cycleway",
-          "roadName": null,
-          "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
-          "geometry": {
-            "coordinateSystem": "WGS84",
-            "points": [
-              [
-                103.9839508,
-                30.7656694
-              ],
-              [
-                103.9838133,
-                30.7655511
-              ]
-            ]
-          },
-          "osmWayIds": [
-            "207570520"
-          ],
-          "sourceRefs": [
-            "S04",
-            "PROJECT_ALL_GATES_TRIAL_2026_11_20"
-          ]
-        },
-        {
-          "segmentId": "connector_library_southwest_gate_06",
-          "order": 6,
-          "description": "沿人行步道步行",
-          "fromPointId": "osm_node_5192820107",
-          "toPointId": "osm_node_5192820224",
-          "lengthMeters": 122.99,
-          "durationSeconds": 93,
-          "highway": "footway",
-          "roadName": null,
-          "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
-          "geometry": {
-            "coordinateSystem": "WGS84",
-            "points": [
-              [
-                103.9838133,
-                30.7655511
-              ],
-              [
-                103.983899,
-                30.7655212
-              ],
-              [
-                103.9839375,
-                30.7654748
-              ],
-              [
-                103.9839606,
-                30.7653914
-              ],
-              [
-                103.9839807,
-                30.7652816
-              ],
-              [
-                103.9840146,
-                30.7652339
-              ],
-              [
-                103.9840269,
-                30.7651704
-              ],
-              [
-                103.9840377,
-                30.7651055
-              ],
-              [
-                103.9840608,
-                30.7650433
-              ],
-              [
-                103.9841024,
-                30.7650023
-              ],
-              [
-                103.984127,
-                30.7649692
-              ],
-              [
-                103.9841224,
-                30.7649189
-              ],
-              [
-                103.9841963,
-                30.7648699
-              ],
-              [
-                103.9842302,
-                30.7648222
-              ],
-              [
-                103.9842426,
-                30.7647613
-              ],
-              [
-                103.9842318,
-                30.7647031
-              ],
-              [
-                103.9842487,
-                30.7646713
-              ],
-              [
-                103.9842954,
-                30.7645956
-              ]
-            ]
-          },
-          "osmWayIds": [
-            "535892702"
-          ],
-          "sourceRefs": [
-            "S04",
-            "PROJECT_ALL_GATES_TRIAL_2026_11_20"
-          ]
-        },
-        {
-          "segmentId": "connector_library_southwest_gate_07",
-          "order": 7,
-          "description": "沿自行车/步行通道步行",
-          "fromPointId": "osm_node_5192820224",
-          "toPointId": "osm_node_2178310266",
-          "lengthMeters": 36.02,
-          "durationSeconds": 28,
-          "highway": "cycleway",
-          "roadName": null,
-          "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
-          "geometry": {
-            "coordinateSystem": "WGS84",
-            "points": [
-              [
-                103.9842954,
-                30.7645956
-              ],
-              [
-                103.9840115,
-                30.7643824
-              ]
-            ]
-          },
-          "osmWayIds": [
-            "207570500"
-          ],
-          "sourceRefs": [
-            "S04",
-            "PROJECT_ALL_GATES_TRIAL_2026_11_20"
-          ]
-        },
-        {
-          "segmentId": "connector_library_southwest_gate_08",
-          "order": 8,
-          "description": "沿校园道路步行",
-          "fromPointId": "osm_node_2178310266",
-          "toPointId": "osm_node_2178310297",
-          "lengthMeters": 146.23,
-          "durationSeconds": 110,
-          "highway": "residential",
-          "roadName": null,
-          "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
-          "geometry": {
-            "coordinateSystem": "WGS84",
-            "points": [
-              [
-                103.9840115,
-                30.7643824
-              ],
-              [
-                103.9840947,
-                30.7642781
-              ],
-              [
-                103.9841902,
-                30.7641643
-              ],
-              [
-                103.9842304,
-                30.7641165
-              ],
-              [
-                103.9842812,
-                30.7640559
-              ],
-              [
-                103.9845738,
-                30.7637235
-              ],
-              [
-                103.9847755,
-                30.7634877
-              ],
-              [
-                103.9849169,
-                30.7633223
-              ]
-            ]
-          },
-          "osmWayIds": [
-            "207573054"
-          ],
-          "sourceRefs": [
-            "S04",
-            "PROJECT_ALL_GATES_TRIAL_2026_11_20"
-          ]
-        },
-        {
-          "segmentId": "connector_library_southwest_gate_09",
-          "order": 9,
-          "description": "沿校园道路步行",
-          "fromPointId": "osm_node_2178310297",
-          "toPointId": "osm_node_13154428758",
-          "lengthMeters": 33.9,
-          "durationSeconds": 26,
-          "highway": "residential",
-          "roadName": null,
-          "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
-          "geometry": {
-            "coordinateSystem": "WGS84",
-            "points": [
-              [
-                103.9849169,
-                30.7633223
-              ],
-              [
-                103.9851863,
-                30.7631239
-              ]
-            ]
-          },
-          "osmWayIds": [
-            "207573055"
-          ],
-          "sourceRefs": [
-            "S04",
-            "PROJECT_ALL_GATES_TRIAL_2026_11_20"
-          ]
-        },
-        {
-          "segmentId": "connector_library_southwest_gate_10",
-          "order": 10,
-          "description": "沿校园道路步行",
-          "fromPointId": "osm_node_13154428758",
-          "toPointId": "osm_node_2178310287",
-          "lengthMeters": 13.36,
-          "durationSeconds": 11,
-          "highway": "residential",
-          "roadName": null,
-          "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
-          "geometry": {
-            "coordinateSystem": "WGS84",
-            "points": [
-              [
-                103.9851863,
-                30.7631239
-              ],
-              [
-                103.9852924,
-                30.7630457
-              ]
-            ]
-          },
-          "osmWayIds": [
-            "1431063581"
-          ],
-          "sourceRefs": [
-            "S04",
-            "PROJECT_ALL_GATES_TRIAL_2026_11_20"
-          ]
-        },
-        {
-          "segmentId": "connector_library_southwest_gate_11",
-          "order": 11,
-          "description": "沿校园道路步行",
-          "fromPointId": "osm_node_2178310287",
-          "toPointId": "osm_node_2178309477",
-          "lengthMeters": 118.51,
-          "durationSeconds": 90,
-          "highway": "residential",
-          "roadName": "精勤路",
-          "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
-          "geometry": {
-            "coordinateSystem": "WGS84",
-            "points": [
-              [
-                103.9852924,
-                30.7630457
-              ],
-              [
-                103.9852524,
-                30.763006
-              ],
-              [
-                103.985174,
-                30.7629055
-              ],
-              [
-                103.9851135,
-                30.76282
-              ],
-              [
-                103.9850338,
-                30.7626703
-              ],
-              [
-                103.985014,
-                30.7626241
-              ],
-              [
-                103.9849534,
-                30.7624284
-              ],
-              [
-                103.9849177,
-                30.7622919
-              ],
-              [
-                103.9848947,
-                30.7621874
-              ],
-              [
-                103.9848634,
-                30.7620606
-              ]
-            ]
-          },
-          "osmWayIds": [
-            "530350950"
-          ],
-          "sourceRefs": [
-            "S04",
-            "PROJECT_ALL_GATES_TRIAL_2026_11_20"
-          ]
-        },
-        {
-          "segmentId": "connector_library_southwest_gate_12",
-          "order": 12,
-          "description": "沿校园道路步行",
-          "fromPointId": "osm_node_2178309477",
-          "toPointId": "osm_node_5150117704",
-          "lengthMeters": 29.57,
-          "durationSeconds": 23,
-          "highway": "residential",
-          "roadName": "精勤路",
-          "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
-          "geometry": {
-            "coordinateSystem": "WGS84",
-            "points": [
-              [
-                103.9848634,
-                30.7620606
-              ],
-              [
-                103.9847855,
-                30.7618032
-              ]
-            ]
-          },
-          "osmWayIds": [
-            "530350951"
-          ],
-          "sourceRefs": [
-            "S04",
-            "PROJECT_ALL_GATES_TRIAL_2026_11_20"
-          ]
-        },
-        {
-          "segmentId": "connector_library_southwest_gate_13",
-          "order": 13,
-          "description": "沿校园道路步行",
-          "fromPointId": "osm_node_5150117704",
-          "toPointId": "osm_node_2178309248",
-          "lengthMeters": 73.96,
-          "durationSeconds": 56,
-          "highway": "residential",
-          "roadName": "精勤路",
-          "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
-          "geometry": {
-            "coordinateSystem": "WGS84",
-            "points": [
-              [
-                103.9847855,
-                30.7618032
-              ],
-              [
-                103.98476,
-                30.7617274
-              ],
-              [
-                103.9847382,
-                30.7616687
-              ],
-              [
-                103.9847132,
-                30.7616049
-              ],
-              [
-                103.9846596,
-                30.7615167
-              ],
-              [
-                103.9844078,
-                30.7612317
-              ]
-            ]
-          },
-          "osmWayIds": [
-            "207573050"
-          ],
-          "sourceRefs": [
-            "S04",
-            "PROJECT_ALL_GATES_TRIAL_2026_11_20"
-          ]
-        },
-        {
-          "segmentId": "connector_library_southwest_gate_14",
-          "order": 14,
-          "description": "沿校园道路步行",
-          "fromPointId": "osm_node_2178309248",
-          "toPointId": "osm_node_2178329881",
-          "lengthMeters": 35.18,
-          "durationSeconds": 27,
-          "highway": "residential",
-          "roadName": "精勤路",
-          "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
-          "geometry": {
-            "coordinateSystem": "WGS84",
-            "points": [
-              [
-                103.9844078,
-                30.7612317
-              ],
-              [
-                103.9841628,
-                30.7609955
-              ]
-            ]
-          },
-          "osmWayIds": [
-            "207573056"
-          ],
-          "sourceRefs": [
-            "S04",
-            "PROJECT_ALL_GATES_TRIAL_2026_11_20"
-          ]
-        },
-        {
-          "segmentId": "connector_library_southwest_gate_15",
-          "order": 15,
-          "description": "沿校园道路步行",
-          "fromPointId": "osm_node_2178329881",
-          "toPointId": "osm_node_9893305424",
-          "lengthMeters": 193.29,
-          "durationSeconds": 146,
-          "highway": "residential",
-          "roadName": "精勤路",
-          "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
-          "geometry": {
-            "coordinateSystem": "WGS84",
-            "points": [
-              [
-                103.9841628,
-                30.7609955
-              ],
-              [
-                103.9840348,
-                30.7608871
-              ],
-              [
-                103.9838806,
-                30.7607701
-              ],
-              [
-                103.9837178,
-                30.7606609
-              ],
-              [
-                103.9835637,
-                30.7605641
-              ],
-              [
-                103.9833857,
-                30.7604511
-              ],
-              [
-                103.9830042,
-                30.7602331
-              ],
-              [
-                103.9828339,
-                30.7601382
-              ],
-              [
-                103.9827606,
-                30.7600888
-              ],
-              [
-                103.9825419,
-                30.759961
-              ]
-            ]
-          },
-          "osmWayIds": [
-            "413859301"
-          ],
-          "sourceRefs": [
-            "S04",
-            "PROJECT_ALL_GATES_TRIAL_2026_11_20"
-          ]
-        }
-      ],
-      "walkMeters": 1291.28,
-      "durationSeconds": 979,
-      "durationBasis": "每段按 1.33 m/s 估算，秒数向上取整，总耗时为各段之和。",
-      "verificationStatus": "PROJECT_ASSUMED_OPEN",
-      "verificationMethod": "OSM 步行路网估算",
-      "verificationBasis": [
-        "出校点采用 OSM 路网节点 osm_node_9893305424。",
-        "OSM 历史标记：locked=yes。"
-      ],
-      "missingEvidence": [
-        "实际人行通行与开放时段"
-      ],
-      "accessRules": {
-        "direction": "OUTBOUND",
-        "pedestrianAccess": "ASSUMED_OPEN",
-        "pedestrianAccessBasis": "步行出校纳入路线规划。",
-        "gateOpenHours": "算路时段不限",
-        "gateOpenHoursStatus": "PROJECT_ASSUMED_UNRESTRICTED",
-        "timeRestrictions": [],
-        "timeRestrictionBasis": "算路时段不限。"
-      },
-      "sourceRefs": [
-        "S04",
-        "web/data/campus.json",
-        "PROJECT_ALL_GATES_TRIAL_2026_11_20"
-      ],
-      "unavailableReasonCode": null,
-      "unavailableReason": null
-    },
-    {
       "id": "connector_library_west_gate",
       "originId": "osm_way_1098786977",
       "originName": "西南交通大学犀浦校区图书馆",
@@ -5071,433 +4235,6 @@
       "unavailableReason": null
     },
     {
-      "id": "connector_dorm1_southwest_gate",
-      "originId": "osm_way_1099340057",
-      "originName": "天佑斋1号楼",
-      "originPoint": {
-        "pointId": "osm_node_9893299669",
-        "longitude": 103.9839831,
-        "latitude": 30.7623128,
-        "coordinateSystem": "WGS84",
-        "positionRole": "building_external_access_point"
-      },
-      "gateId": "osm_node_9893305424",
-      "gateName": "西南门",
-      "gatePoints": [
-        {
-          "pointId": "osm_node_9893305424",
-          "longitude": 103.9825419,
-          "latitude": 30.759961,
-          "coordinateSystem": "WGS84",
-          "positionRole": "gate_exit",
-          "direction": "OUTBOUND"
-        }
-      ],
-      "gateExitPoint": {
-        "pointId": "osm_node_9893305424",
-        "longitude": 103.9825419,
-        "latitude": 30.759961,
-        "coordinateSystem": "WGS84",
-        "positionRole": "gate_exit"
-      },
-      "segments": [
-        {
-          "segmentId": "connector_dorm1_southwest_gate_01",
-          "order": 1,
-          "description": "沿人行步道步行",
-          "fromPointId": "osm_node_9893299669",
-          "toPointId": "osm_node_9893299672",
-          "lengthMeters": 95.52,
-          "durationSeconds": 72,
-          "highway": "footway",
-          "roadName": null,
-          "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
-          "geometry": {
-            "coordinateSystem": "WGS84",
-            "points": [
-              [
-                103.9839831,
-                30.7623128
-              ],
-              [
-                103.9836851,
-                30.7621422
-              ],
-              [
-                103.9837194,
-                30.7618201
-              ],
-              [
-                103.9834906,
-                30.7617049
-              ]
-            ]
-          },
-          "osmWayIds": [
-            "1079229882"
-          ],
-          "sourceRefs": [
-            "S04",
-            "PROJECT_ALL_GATES_TRIAL_2026_11_20"
-          ]
-        },
-        {
-          "segmentId": "connector_dorm1_southwest_gate_02",
-          "order": 2,
-          "description": "沿人行步道步行",
-          "fromPointId": "osm_node_9893299672",
-          "toPointId": "osm_node_10156545584",
-          "lengthMeters": 62.18,
-          "durationSeconds": 47,
-          "highway": "footway",
-          "roadName": null,
-          "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
-          "geometry": {
-            "coordinateSystem": "WGS84",
-            "points": [
-              [
-                103.9834906,
-                30.7617049
-              ],
-              [
-                103.9834804,
-                30.761817
-              ],
-              [
-                103.9834394,
-                30.7622624
-              ]
-            ]
-          },
-          "osmWayIds": [
-            "1099340058"
-          ],
-          "sourceRefs": [
-            "S04",
-            "PROJECT_ALL_GATES_TRIAL_2026_11_20"
-          ]
-        },
-        {
-          "segmentId": "connector_dorm1_southwest_gate_03",
-          "order": 3,
-          "description": "沿人行步道步行",
-          "fromPointId": "osm_node_10156545584",
-          "toPointId": "osm_node_2178323811",
-          "lengthMeters": 12.08,
-          "durationSeconds": 10,
-          "highway": "footway",
-          "roadName": null,
-          "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
-          "geometry": {
-            "coordinateSystem": "WGS84",
-            "points": [
-              [
-                103.9834394,
-                30.7622624
-              ],
-              [
-                103.9833685,
-                30.7623523
-              ]
-            ]
-          },
-          "osmWayIds": [
-            "1148128322"
-          ],
-          "sourceRefs": [
-            "S04",
-            "PROJECT_ALL_GATES_TRIAL_2026_11_20"
-          ]
-        },
-        {
-          "segmentId": "connector_dorm1_southwest_gate_04",
-          "order": 4,
-          "description": "沿生活性道路步行",
-          "fromPointId": "osm_node_2178323811",
-          "toPointId": "osm_node_2178323785",
-          "lengthMeters": 100.69,
-          "durationSeconds": 76,
-          "highway": "living_street",
-          "roadName": null,
-          "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
-          "geometry": {
-            "coordinateSystem": "WGS84",
-            "points": [
-              [
-                103.9833685,
-                30.7623523
-              ],
-              [
-                103.9830302,
-                30.7621562
-              ],
-              [
-                103.982491,
-                30.761851
-              ]
-            ]
-          },
-          "osmWayIds": [
-            "207572452"
-          ],
-          "sourceRefs": [
-            "S04",
-            "PROJECT_ALL_GATES_TRIAL_2026_11_20"
-          ]
-        },
-        {
-          "segmentId": "connector_dorm1_southwest_gate_05",
-          "order": 5,
-          "description": "沿生活性道路步行",
-          "fromPointId": "osm_node_2178323785",
-          "toPointId": "osm_node_2178323798",
-          "lengthMeters": 110.75,
-          "durationSeconds": 84,
-          "highway": "living_street",
-          "roadName": null,
-          "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
-          "geometry": {
-            "coordinateSystem": "WGS84",
-            "points": [
-              [
-                103.982491,
-                30.761851
-              ],
-              [
-                103.9826344,
-                30.7616591
-              ],
-              [
-                103.9825883,
-                30.7615299
-              ],
-              [
-                103.9825932,
-                30.7615196
-              ],
-              [
-                103.9826538,
-                30.7613937
-              ],
-              [
-                103.9829674,
-                30.76099
-              ]
-            ]
-          },
-          "osmWayIds": [
-            "207572451"
-          ],
-          "sourceRefs": [
-            "S04",
-            "PROJECT_ALL_GATES_TRIAL_2026_11_20"
-          ]
-        },
-        {
-          "segmentId": "connector_dorm1_southwest_gate_06",
-          "order": 6,
-          "description": "沿生活性道路步行",
-          "fromPointId": "osm_node_2178323798",
-          "toPointId": "osm_node_5150117703",
-          "lengthMeters": 62.64,
-          "durationSeconds": 48,
-          "highway": "living_street",
-          "roadName": null,
-          "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
-          "geometry": {
-            "coordinateSystem": "WGS84",
-            "points": [
-              [
-                103.9829674,
-                30.76099
-              ],
-              [
-                103.9824206,
-                30.7606792
-              ]
-            ]
-          },
-          "osmWayIds": [
-            "530350949"
-          ],
-          "sourceRefs": [
-            "S04",
-            "PROJECT_ALL_GATES_TRIAL_2026_11_20"
-          ]
-        },
-        {
-          "segmentId": "connector_dorm1_southwest_gate_07",
-          "order": 7,
-          "description": "沿校园道路步行",
-          "fromPointId": "osm_node_5150117703",
-          "toPointId": "osm_node_7090470151",
-          "lengthMeters": 21.32,
-          "durationSeconds": 17,
-          "highway": "residential",
-          "roadName": "菁华路",
-          "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
-          "geometry": {
-            "coordinateSystem": "WGS84",
-            "points": [
-              [
-                103.9824206,
-                30.7606792
-              ],
-              [
-                103.9825449,
-                30.76052
-              ]
-            ]
-          },
-          "osmWayIds": [
-            "413859296"
-          ],
-          "sourceRefs": [
-            "S04",
-            "PROJECT_ALL_GATES_TRIAL_2026_11_20"
-          ]
-        },
-        {
-          "segmentId": "connector_dorm1_southwest_gate_08",
-          "order": 8,
-          "description": "沿校园道路步行",
-          "fromPointId": "osm_node_7090470151",
-          "toPointId": "osm_node_7090470150",
-          "lengthMeters": 36.8,
-          "durationSeconds": 28,
-          "highway": "residential",
-          "roadName": "菁华路",
-          "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
-          "geometry": {
-            "coordinateSystem": "WGS84",
-            "points": [
-              [
-                103.9825449,
-                30.76052
-              ],
-              [
-                103.9827534,
-                30.7602417
-              ]
-            ]
-          },
-          "osmWayIds": [
-            "759132561"
-          ],
-          "sourceRefs": [
-            "S04",
-            "PROJECT_ALL_GATES_TRIAL_2026_11_20"
-          ]
-        },
-        {
-          "segmentId": "connector_dorm1_southwest_gate_09",
-          "order": 9,
-          "description": "沿校园道路步行",
-          "fromPointId": "osm_node_7090470150",
-          "toPointId": "osm_node_10060656227",
-          "lengthMeters": 13.84,
-          "durationSeconds": 11,
-          "highway": "residential",
-          "roadName": "菁华路",
-          "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
-          "geometry": {
-            "coordinateSystem": "WGS84",
-            "points": [
-              [
-                103.9827534,
-                30.7602417
-              ],
-              [
-                103.9828339,
-                30.7601382
-              ]
-            ]
-          },
-          "osmWayIds": [
-            "759132560"
-          ],
-          "sourceRefs": [
-            "S04",
-            "PROJECT_ALL_GATES_TRIAL_2026_11_20"
-          ]
-        },
-        {
-          "segmentId": "connector_dorm1_southwest_gate_10",
-          "order": 10,
-          "description": "沿校园道路步行",
-          "fromPointId": "osm_node_10060656227",
-          "toPointId": "osm_node_9893305424",
-          "lengthMeters": 34.17,
-          "durationSeconds": 26,
-          "highway": "residential",
-          "roadName": "精勤路",
-          "passabilityStatus": "ASSUMED_OPEN",
-          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
-          "geometry": {
-            "coordinateSystem": "WGS84",
-            "points": [
-              [
-                103.9828339,
-                30.7601382
-              ],
-              [
-                103.9827606,
-                30.7600888
-              ],
-              [
-                103.9825419,
-                30.759961
-              ]
-            ]
-          },
-          "osmWayIds": [
-            "413859301"
-          ],
-          "sourceRefs": [
-            "S04",
-            "PROJECT_ALL_GATES_TRIAL_2026_11_20"
-          ]
-        }
-      ],
-      "walkMeters": 549.99,
-      "durationSeconds": 419,
-      "durationBasis": "每段按 1.33 m/s 估算，秒数向上取整，总耗时为各段之和。",
-      "verificationStatus": "PROJECT_ASSUMED_OPEN",
-      "verificationMethod": "OSM 步行路网估算",
-      "verificationBasis": [
-        "出校点采用 OSM 路网节点 osm_node_9893305424。",
-        "OSM 历史标记：locked=yes。"
-      ],
-      "missingEvidence": [
-        "实际人行通行与开放时段"
-      ],
-      "accessRules": {
-        "direction": "OUTBOUND",
-        "pedestrianAccess": "ASSUMED_OPEN",
-        "pedestrianAccessBasis": "步行出校纳入路线规划。",
-        "gateOpenHours": "算路时段不限",
-        "gateOpenHoursStatus": "PROJECT_ASSUMED_UNRESTRICTED",
-        "timeRestrictions": [],
-        "timeRestrictionBasis": "算路时段不限。"
-      },
-      "sourceRefs": [
-        "S04",
-        "web/data/campus.json",
-        "PROJECT_ALL_GATES_TRIAL_2026_11_20"
-      ],
-      "unavailableReasonCode": null,
-      "unavailableReason": null
-    },
-    {
       "id": "connector_dorm1_west_gate",
       "originId": "osm_way_1099340057",
       "originName": "天佑斋1号楼",
@@ -5946,6 +4683,1043 @@
         "PROJECT_ALL_GATES_TRIAL_2026_11_20",
         "https://www.amap.com/place/BX10030840",
         "https://lbs.amap.com/api/webservice/guide/api/direction/"
+      ],
+      "unavailableReasonCode": null,
+      "unavailableReason": null
+    },
+    {
+      "id": "connector_library_west_turnstile_gate",
+      "originId": "osm_way_1098786977",
+      "originName": "西南交通大学犀浦校区图书馆",
+      "originPoint": {
+        "pointId": "osm_node_5167087319",
+        "longitude": 103.9832456,
+        "latitude": 30.7693165,
+        "coordinateSystem": "WGS84",
+        "positionRole": "building_external_access_point"
+      },
+      "gateId": "campus_gate_west_turnstile",
+      "gateName": "西门旋转门",
+      "gatePoints": [
+        {
+          "pointId": "osm_node_10058069707",
+          "longitude": 103.9808792,
+          "latitude": 30.7624154,
+          "coordinateSystem": "WGS84",
+          "positionRole": "gate_exit",
+          "direction": "OUTBOUND"
+        }
+      ],
+      "gateExitPoint": {
+        "pointId": "osm_node_10058069707",
+        "longitude": 103.9808792,
+        "latitude": 30.7624154,
+        "coordinateSystem": "WGS84",
+        "positionRole": "gate_exit"
+      },
+      "segments": [
+        {
+          "segmentId": "connector_library_west_turnstile_gate_01",
+          "order": 1,
+          "description": "沿生活性道路步行",
+          "fromPointId": "osm_node_5167087319",
+          "toPointId": "osm_node_2178323857",
+          "lengthMeters": 414.42,
+          "durationSeconds": 312,
+          "highway": "living_street",
+          "roadName": null,
+          "passabilityStatus": "ASSUMED_OPEN",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
+          "geometry": {
+            "coordinateSystem": "WGS84",
+            "points": [
+              [
+                103.9832456,
+                30.7693165
+              ],
+              [
+                103.9834108,
+                30.7691175
+              ],
+              [
+                103.983546,
+                30.7689547
+              ],
+              [
+                103.9837472,
+                30.7686735
+              ],
+              [
+                103.9837735,
+                30.7686037
+              ],
+              [
+                103.9838315,
+                30.7684496
+              ],
+              [
+                103.9838137,
+                30.7683559
+              ],
+              [
+                103.9838032,
+                30.7683006
+              ],
+              [
+                103.9837501,
+                30.7681728
+              ],
+              [
+                103.9836758,
+                30.7680451
+              ],
+              [
+                103.9835378,
+                30.7678505
+              ],
+              [
+                103.9833919,
+                30.7677823
+              ],
+              [
+                103.983356,
+                30.7677257
+              ],
+              [
+                103.9833506,
+                30.7676473
+              ],
+              [
+                103.9834607,
+                30.7672732
+              ],
+              [
+                103.983474,
+                30.7672279
+              ],
+              [
+                103.9837261,
+                30.7667439
+              ],
+              [
+                103.9840398,
+                30.7663097
+              ],
+              [
+                103.9841124,
+                30.7662092
+              ],
+              [
+                103.9842555,
+                30.7660752
+              ]
+            ]
+          },
+          "osmWayIds": [
+            "207572445"
+          ],
+          "sourceRefs": [
+            "S04",
+            "PROJECT_ALL_GATES_TRIAL_2026_11_20"
+          ]
+        },
+        {
+          "segmentId": "connector_library_west_turnstile_gate_02",
+          "order": 2,
+          "description": "沿自行车/步行通道步行",
+          "fromPointId": "osm_node_2178323857",
+          "toPointId": "osm_node_2178309358",
+          "lengthMeters": 21.74,
+          "durationSeconds": 17,
+          "highway": "cycleway",
+          "roadName": null,
+          "passabilityStatus": "ASSUMED_OPEN",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
+          "geometry": {
+            "coordinateSystem": "WGS84",
+            "points": [
+              [
+                103.9842555,
+                30.7660752
+              ],
+              [
+                103.9841984,
+                30.7660298
+              ],
+              [
+                103.9840885,
+                30.7659424
+              ]
+            ]
+          },
+          "osmWayIds": [
+            "207572459"
+          ],
+          "sourceRefs": [
+            "S04",
+            "PROJECT_ALL_GATES_TRIAL_2026_11_20"
+          ]
+        },
+        {
+          "segmentId": "connector_library_west_turnstile_gate_03",
+          "order": 3,
+          "description": "沿自行车/步行通道步行",
+          "fromPointId": "osm_node_2178309358",
+          "toPointId": "osm_node_5192904064",
+          "lengthMeters": 16.64,
+          "durationSeconds": 13,
+          "highway": "cycleway",
+          "roadName": "X桥",
+          "passabilityStatus": "ASSUMED_OPEN",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
+          "geometry": {
+            "coordinateSystem": "WGS84",
+            "points": [
+              [
+                103.9840885,
+                30.7659424
+              ],
+              [
+                103.9840842,
+                30.7659189
+              ],
+              [
+                103.9840771,
+                30.7659001
+              ],
+              [
+                103.9840644,
+                30.7658713
+              ],
+              [
+                103.9840522,
+                30.765849
+              ],
+              [
+                103.984039,
+                30.7658276
+              ],
+              [
+                103.9840202,
+                30.7658067
+              ]
+            ]
+          },
+          "osmWayIds": [
+            "535905490"
+          ],
+          "sourceRefs": [
+            "S04",
+            "PROJECT_ALL_GATES_TRIAL_2026_11_20"
+          ]
+        },
+        {
+          "segmentId": "connector_library_west_turnstile_gate_04",
+          "order": 4,
+          "description": "沿自行车/步行通道步行",
+          "fromPointId": "osm_node_5192904064",
+          "toPointId": "osm_node_2178310048",
+          "lengthMeters": 16.88,
+          "durationSeconds": 13,
+          "highway": "cycleway",
+          "roadName": "X桥",
+          "passabilityStatus": "ASSUMED_OPEN",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
+          "geometry": {
+            "coordinateSystem": "WGS84",
+            "points": [
+              [
+                103.9840202,
+                30.7658067
+              ],
+              [
+                103.9840009,
+                30.7657839
+              ],
+              [
+                103.9839805,
+                30.765756
+              ],
+              [
+                103.9839668,
+                30.7657272
+              ],
+              [
+                103.9839572,
+                30.7656992
+              ],
+              [
+                103.9839508,
+                30.7656694
+              ]
+            ]
+          },
+          "osmWayIds": [
+            "535905493"
+          ],
+          "sourceRefs": [
+            "S04",
+            "PROJECT_ALL_GATES_TRIAL_2026_11_20"
+          ]
+        },
+        {
+          "segmentId": "connector_library_west_turnstile_gate_05",
+          "order": 5,
+          "description": "沿自行车/步行通道步行",
+          "fromPointId": "osm_node_2178310048",
+          "toPointId": "osm_node_2178309693",
+          "lengthMeters": 67.7,
+          "durationSeconds": 51,
+          "highway": "cycleway",
+          "roadName": null,
+          "passabilityStatus": "ASSUMED_OPEN",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
+          "geometry": {
+            "coordinateSystem": "WGS84",
+            "points": [
+              [
+                103.9839508,
+                30.7656694
+              ],
+              [
+                103.9838133,
+                30.7655511
+              ],
+              [
+                103.9834177,
+                30.7652691
+              ]
+            ]
+          },
+          "osmWayIds": [
+            "207570520"
+          ],
+          "sourceRefs": [
+            "S04",
+            "PROJECT_ALL_GATES_TRIAL_2026_11_20"
+          ]
+        },
+        {
+          "segmentId": "connector_library_west_turnstile_gate_06",
+          "order": 6,
+          "description": "沿校园道路步行",
+          "fromPointId": "osm_node_2178309693",
+          "toPointId": "osm_node_2178323808",
+          "lengthMeters": 2.6,
+          "durationSeconds": 2,
+          "highway": "residential",
+          "roadName": null,
+          "passabilityStatus": "ASSUMED_OPEN",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
+          "geometry": {
+            "coordinateSystem": "WGS84",
+            "points": [
+              [
+                103.9834177,
+                30.7652691
+              ],
+              [
+                103.9834056,
+                30.76529
+              ]
+            ]
+          },
+          "osmWayIds": [
+            "207573054"
+          ],
+          "sourceRefs": [
+            "S04",
+            "PROJECT_ALL_GATES_TRIAL_2026_11_20"
+          ]
+        },
+        {
+          "segmentId": "connector_library_west_turnstile_gate_07",
+          "order": 7,
+          "description": "沿生活性道路步行",
+          "fromPointId": "osm_node_2178323808",
+          "toPointId": "osm_node_2178323875",
+          "lengthMeters": 109.7,
+          "durationSeconds": 83,
+          "highway": "living_street",
+          "roadName": null,
+          "passabilityStatus": "ASSUMED_OPEN",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
+          "geometry": {
+            "coordinateSystem": "WGS84",
+            "points": [
+              [
+                103.9834056,
+                30.76529
+              ],
+              [
+                103.9827733,
+                30.7649004
+              ],
+              [
+                103.9824757,
+                30.7647114
+              ]
+            ]
+          },
+          "osmWayIds": [
+            "536259144"
+          ],
+          "sourceRefs": [
+            "S04",
+            "PROJECT_ALL_GATES_TRIAL_2026_11_20"
+          ]
+        },
+        {
+          "segmentId": "connector_library_west_turnstile_gate_08",
+          "order": 8,
+          "description": "沿生活性道路步行",
+          "fromPointId": "osm_node_2178323875",
+          "toPointId": "osm_node_5195365348",
+          "lengthMeters": 15.79,
+          "durationSeconds": 12,
+          "highway": "living_street",
+          "roadName": null,
+          "passabilityStatus": "ASSUMED_OPEN",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
+          "geometry": {
+            "coordinateSystem": "WGS84",
+            "points": [
+              [
+                103.9824757,
+                30.7647114
+              ],
+              [
+                103.9825695,
+                30.7645945
+              ]
+            ]
+          },
+          "osmWayIds": [
+            "207596110"
+          ],
+          "sourceRefs": [
+            "S04",
+            "PROJECT_ALL_GATES_TRIAL_2026_11_20"
+          ]
+        },
+        {
+          "segmentId": "connector_library_west_turnstile_gate_09",
+          "order": 9,
+          "description": "沿生活性道路步行",
+          "fromPointId": "osm_node_5195365348",
+          "toPointId": "osm_node_2178323700",
+          "lengthMeters": 173.08,
+          "durationSeconds": 131,
+          "highway": "living_street",
+          "roadName": null,
+          "passabilityStatus": "ASSUMED_OPEN",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
+          "geometry": {
+            "coordinateSystem": "WGS84",
+            "points": [
+              [
+                103.9825695,
+                30.7645945
+              ],
+              [
+                103.9822683,
+                30.7644216
+              ],
+              [
+                103.9817954,
+                30.7641503
+              ],
+              [
+                103.9810631,
+                30.7637301
+              ]
+            ]
+          },
+          "osmWayIds": [
+            "536259155"
+          ],
+          "sourceRefs": [
+            "S04",
+            "PROJECT_ALL_GATES_TRIAL_2026_11_20"
+          ]
+        },
+        {
+          "segmentId": "connector_library_west_turnstile_gate_10",
+          "order": 10,
+          "description": "沿生活性道路步行",
+          "fromPointId": "osm_node_2178323700",
+          "toPointId": "osm_node_2178323872",
+          "lengthMeters": 82.64,
+          "durationSeconds": 63,
+          "highway": "living_street",
+          "roadName": null,
+          "passabilityStatus": "ASSUMED_OPEN",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
+          "geometry": {
+            "coordinateSystem": "WGS84",
+            "points": [
+              [
+                103.9810631,
+                30.7637301
+              ],
+              [
+                103.9810811,
+                30.7636473
+              ],
+              [
+                103.9810744,
+                30.7635692
+              ],
+              [
+                103.9813711,
+                30.7631837
+              ],
+              [
+                103.9814469,
+                30.7630847
+              ]
+            ]
+          },
+          "osmWayIds": [
+            "207572451"
+          ],
+          "sourceRefs": [
+            "S04",
+            "PROJECT_ALL_GATES_TRIAL_2026_11_20"
+          ]
+        },
+        {
+          "segmentId": "connector_library_west_turnstile_gate_11",
+          "order": 11,
+          "description": "沿生活性道路步行",
+          "fromPointId": "osm_node_2178323872",
+          "toPointId": "osm_node_5195365342",
+          "lengthMeters": 71.76,
+          "durationSeconds": 54,
+          "highway": "living_street",
+          "roadName": null,
+          "passabilityStatus": "ASSUMED_OPEN",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
+          "geometry": {
+            "coordinateSystem": "WGS84",
+            "points": [
+              [
+                103.9814469,
+                30.7630847
+              ],
+              [
+                103.9808136,
+                30.7627378
+              ]
+            ]
+          },
+          "osmWayIds": [
+            "536259149"
+          ],
+          "sourceRefs": [
+            "S04",
+            "PROJECT_ALL_GATES_TRIAL_2026_11_20"
+          ]
+        },
+        {
+          "segmentId": "connector_library_west_turnstile_gate_12",
+          "order": 12,
+          "description": "沿校园道路步行",
+          "fromPointId": "osm_node_5195365342",
+          "toPointId": "campus_node_jinghua_west_turnstile",
+          "lengthMeters": 33.26,
+          "durationSeconds": 26,
+          "highway": "residential",
+          "roadName": "菁华路",
+          "passabilityStatus": "ASSUMED_OPEN",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
+          "geometry": {
+            "coordinateSystem": "WGS84",
+            "points": [
+              [
+                103.9808136,
+                30.7627378
+              ],
+              [
+                103.9810075,
+                30.7624894
+              ]
+            ]
+          },
+          "osmWayIds": [
+            "413859296"
+          ],
+          "sourceRefs": [
+            "S04",
+            "PROJECT_ALL_GATES_TRIAL_2026_11_20"
+          ]
+        },
+        {
+          "segmentId": "connector_library_west_turnstile_gate_13",
+          "order": 13,
+          "description": "从菁华路垂直接入西门旋转门",
+          "fromPointId": "campus_node_jinghua_west_turnstile",
+          "toPointId": "osm_node_10058069707",
+          "lengthMeters": 14.76,
+          "durationSeconds": 12,
+          "highway": "footway",
+          "roadName": "西门旋转门接驳步道",
+          "passabilityStatus": "ASSUMED_OPEN",
+          "passabilityNote": "用户确认可从菁华路步行出校；接驳线按垂足估算。",
+          "geometry": {
+            "coordinateSystem": "WGS84",
+            "points": [
+              [
+                103.9810075,
+                30.7624894
+              ],
+              [
+                103.9808792,
+                30.7624154
+              ]
+            ]
+          },
+          "osmWayIds": [],
+          "sourceRefs": [
+            "USER_WEST_TURNSTILE_2026_12_01"
+          ]
+        }
+      ],
+      "walkMeters": 1040.97,
+      "durationSeconds": 789,
+      "durationBasis": "每段按 1.33 m/s 估算，秒数向上取整，总耗时为各段之和。",
+      "verificationStatus": "PROJECT_ASSUMED_OPEN",
+      "verificationMethod": "OSM 步行路网和菁华路垂直接驳估算",
+      "verificationBasis": [
+        "出校点采用 OSM 路网节点 osm_node_10058069707。",
+        "用户确认可步行出校；按菁华路垂足建立校内接驳。"
+      ],
+      "missingEvidence": [],
+      "accessRules": {
+        "direction": "OUTBOUND",
+        "pedestrianAccess": "PERMITTED",
+        "pedestrianAccessBasis": "用户确认此处可步行出校。",
+        "gateOpenHours": "24小时开放",
+        "gateOpenHoursStatus": "APPLICATION_VERIFIED",
+        "timeRestrictions": [],
+        "timeRestrictionBasis": "用户确认24小时开放。"
+      },
+      "sourceRefs": [
+        "S04",
+        "web/data/campus.json",
+        "PROJECT_ALL_GATES_TRIAL_2026_11_20",
+        "USER_WEST_TURNSTILE_2026_12_01"
+      ],
+      "unavailableReasonCode": null,
+      "unavailableReason": null
+    },
+    {
+      "id": "connector_dorm1_west_turnstile_gate",
+      "originId": "osm_way_1099340057",
+      "originName": "天佑斋1号楼",
+      "originPoint": {
+        "pointId": "osm_node_9893299669",
+        "longitude": 103.9839831,
+        "latitude": 30.7623128,
+        "coordinateSystem": "WGS84",
+        "positionRole": "building_external_access_point"
+      },
+      "gateId": "campus_gate_west_turnstile",
+      "gateName": "西门旋转门",
+      "gatePoints": [
+        {
+          "pointId": "osm_node_10058069707",
+          "longitude": 103.9808792,
+          "latitude": 30.7624154,
+          "coordinateSystem": "WGS84",
+          "positionRole": "gate_exit",
+          "direction": "OUTBOUND"
+        }
+      ],
+      "gateExitPoint": {
+        "pointId": "osm_node_10058069707",
+        "longitude": 103.9808792,
+        "latitude": 30.7624154,
+        "coordinateSystem": "WGS84",
+        "positionRole": "gate_exit"
+      },
+      "segments": [
+        {
+          "segmentId": "connector_dorm1_west_turnstile_gate_01",
+          "order": 1,
+          "description": "沿人行步道步行",
+          "fromPointId": "osm_node_9893299669",
+          "toPointId": "osm_node_9893299672",
+          "lengthMeters": 95.52,
+          "durationSeconds": 72,
+          "highway": "footway",
+          "roadName": null,
+          "passabilityStatus": "ASSUMED_OPEN",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
+          "geometry": {
+            "coordinateSystem": "WGS84",
+            "points": [
+              [
+                103.9839831,
+                30.7623128
+              ],
+              [
+                103.9836851,
+                30.7621422
+              ],
+              [
+                103.9837194,
+                30.7618201
+              ],
+              [
+                103.9834906,
+                30.7617049
+              ]
+            ]
+          },
+          "osmWayIds": [
+            "1079229882"
+          ],
+          "sourceRefs": [
+            "S04",
+            "PROJECT_ALL_GATES_TRIAL_2026_11_20"
+          ]
+        },
+        {
+          "segmentId": "connector_dorm1_west_turnstile_gate_02",
+          "order": 2,
+          "description": "沿人行步道步行",
+          "fromPointId": "osm_node_9893299672",
+          "toPointId": "osm_node_10156545584",
+          "lengthMeters": 62.18,
+          "durationSeconds": 47,
+          "highway": "footway",
+          "roadName": null,
+          "passabilityStatus": "ASSUMED_OPEN",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
+          "geometry": {
+            "coordinateSystem": "WGS84",
+            "points": [
+              [
+                103.9834906,
+                30.7617049
+              ],
+              [
+                103.9834804,
+                30.761817
+              ],
+              [
+                103.9834394,
+                30.7622624
+              ]
+            ]
+          },
+          "osmWayIds": [
+            "1099340058"
+          ],
+          "sourceRefs": [
+            "S04",
+            "PROJECT_ALL_GATES_TRIAL_2026_11_20"
+          ]
+        },
+        {
+          "segmentId": "connector_dorm1_west_turnstile_gate_03",
+          "order": 3,
+          "description": "沿人行步道步行",
+          "fromPointId": "osm_node_10156545584",
+          "toPointId": "osm_node_10156545577",
+          "lengthMeters": 27.26,
+          "durationSeconds": 21,
+          "highway": "footway",
+          "roadName": null,
+          "passabilityStatus": "ASSUMED_OPEN",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
+          "geometry": {
+            "coordinateSystem": "WGS84",
+            "points": [
+              [
+                103.9834394,
+                30.7622624
+              ],
+              [
+                103.9833685,
+                30.7623523
+              ],
+              [
+                103.9832792,
+                30.7624653
+              ]
+            ]
+          },
+          "osmWayIds": [
+            "1148128322"
+          ],
+          "sourceRefs": [
+            "S04",
+            "PROJECT_ALL_GATES_TRIAL_2026_11_20"
+          ]
+        },
+        {
+          "segmentId": "connector_dorm1_west_turnstile_gate_04",
+          "order": 4,
+          "description": "沿人行步道步行",
+          "fromPointId": "osm_node_10156545577",
+          "toPointId": "osm_node_9893299664",
+          "lengthMeters": 73.18,
+          "durationSeconds": 56,
+          "highway": "footway",
+          "roadName": null,
+          "passabilityStatus": "ASSUMED_OPEN",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
+          "geometry": {
+            "coordinateSystem": "WGS84",
+            "points": [
+              [
+                103.9832792,
+                30.7624653
+              ],
+              [
+                103.9826087,
+                30.7627834
+              ]
+            ]
+          },
+          "osmWayIds": [
+            "1079229880"
+          ],
+          "sourceRefs": [
+            "S04",
+            "PROJECT_ALL_GATES_TRIAL_2026_11_20"
+          ]
+        },
+        {
+          "segmentId": "connector_dorm1_west_turnstile_gate_05",
+          "order": 5,
+          "description": "沿人行步道步行",
+          "fromPointId": "osm_node_9893299664",
+          "toPointId": "osm_node_10175220203",
+          "lengthMeters": 32.88,
+          "durationSeconds": 25,
+          "highway": "footway",
+          "roadName": null,
+          "passabilityStatus": "ASSUMED_OPEN",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
+          "geometry": {
+            "coordinateSystem": "WGS84",
+            "points": [
+              [
+                103.9826087,
+                30.7627834
+              ],
+              [
+                103.9823556,
+                30.7629042
+              ],
+              [
+                103.9823071,
+                30.7629258
+              ]
+            ]
+          },
+          "osmWayIds": [
+            "1112214512"
+          ],
+          "sourceRefs": [
+            "S04",
+            "PROJECT_ALL_GATES_TRIAL_2026_11_20"
+          ]
+        },
+        {
+          "segmentId": "connector_dorm1_west_turnstile_gate_06",
+          "order": 6,
+          "description": "沿生活性道路步行",
+          "fromPointId": "osm_node_10175220203",
+          "toPointId": "osm_node_2178323712",
+          "lengthMeters": 57.42,
+          "durationSeconds": 44,
+          "highway": "living_street",
+          "roadName": null,
+          "passabilityStatus": "ASSUMED_OPEN",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
+          "geometry": {
+            "coordinateSystem": "WGS84",
+            "points": [
+              [
+                103.9823071,
+                30.7629258
+              ],
+              [
+                103.9818085,
+                30.7626375
+              ]
+            ]
+          },
+          "osmWayIds": [
+            "207572447"
+          ],
+          "sourceRefs": [
+            "S04",
+            "PROJECT_ALL_GATES_TRIAL_2026_11_20"
+          ]
+        },
+        {
+          "segmentId": "connector_dorm1_west_turnstile_gate_07",
+          "order": 7,
+          "description": "沿生活性道路步行",
+          "fromPointId": "osm_node_2178323712",
+          "toPointId": "osm_node_2178323840",
+          "lengthMeters": 6.72,
+          "durationSeconds": 6,
+          "highway": "living_street",
+          "roadName": null,
+          "passabilityStatus": "ASSUMED_OPEN",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
+          "geometry": {
+            "coordinateSystem": "WGS84",
+            "points": [
+              [
+                103.9818085,
+                30.7626375
+              ],
+              [
+                103.9817975,
+                30.7625778
+              ]
+            ]
+          },
+          "osmWayIds": [
+            "207572451"
+          ],
+          "sourceRefs": [
+            "S04",
+            "PROJECT_ALL_GATES_TRIAL_2026_11_20"
+          ]
+        },
+        {
+          "segmentId": "connector_dorm1_west_turnstile_gate_08",
+          "order": 8,
+          "description": "沿生活性道路步行",
+          "fromPointId": "osm_node_2178323840",
+          "toPointId": "osm_node_5159345327",
+          "lengthMeters": 68.16,
+          "durationSeconds": 52,
+          "highway": "living_street",
+          "roadName": null,
+          "passabilityStatus": "ASSUMED_OPEN",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
+          "geometry": {
+            "coordinateSystem": "WGS84",
+            "points": [
+              [
+                103.9817975,
+                30.7625778
+              ],
+              [
+                103.9812028,
+                30.7622393
+              ]
+            ]
+          },
+          "osmWayIds": [
+            "531495705"
+          ],
+          "sourceRefs": [
+            "S04",
+            "PROJECT_ALL_GATES_TRIAL_2026_11_20"
+          ]
+        },
+        {
+          "segmentId": "connector_dorm1_west_turnstile_gate_09",
+          "order": 9,
+          "description": "沿校园道路步行",
+          "fromPointId": "osm_node_5159345327",
+          "toPointId": "campus_node_jinghua_west_turnstile",
+          "lengthMeters": 33.49,
+          "durationSeconds": 26,
+          "highway": "residential",
+          "roadName": "菁华路",
+          "passabilityStatus": "ASSUMED_OPEN",
+          "passabilityNote": "OSM：walk_permission=unspecified，access=None。",
+          "geometry": {
+            "coordinateSystem": "WGS84",
+            "points": [
+              [
+                103.9812028,
+                30.7622393
+              ],
+              [
+                103.9810836,
+                30.7623919
+              ],
+              [
+                103.9810075,
+                30.7624894
+              ]
+            ]
+          },
+          "osmWayIds": [
+            "413859296"
+          ],
+          "sourceRefs": [
+            "S04",
+            "PROJECT_ALL_GATES_TRIAL_2026_11_20"
+          ]
+        },
+        {
+          "segmentId": "connector_dorm1_west_turnstile_gate_10",
+          "order": 10,
+          "description": "从菁华路垂直接入西门旋转门",
+          "fromPointId": "campus_node_jinghua_west_turnstile",
+          "toPointId": "osm_node_10058069707",
+          "lengthMeters": 14.76,
+          "durationSeconds": 12,
+          "highway": "footway",
+          "roadName": "西门旋转门接驳步道",
+          "passabilityStatus": "ASSUMED_OPEN",
+          "passabilityNote": "用户确认可从菁华路步行出校；接驳线按垂足估算。",
+          "geometry": {
+            "coordinateSystem": "WGS84",
+            "points": [
+              [
+                103.9810075,
+                30.7624894
+              ],
+              [
+                103.9808792,
+                30.7624154
+              ]
+            ]
+          },
+          "osmWayIds": [],
+          "sourceRefs": [
+            "USER_WEST_TURNSTILE_2026_12_01"
+          ]
+        }
+      ],
+      "walkMeters": 471.57,
+      "durationSeconds": 361,
+      "durationBasis": "每段按 1.33 m/s 估算，秒数向上取整，总耗时为各段之和。",
+      "verificationStatus": "PROJECT_ASSUMED_OPEN",
+      "verificationMethod": "OSM 步行路网和菁华路垂直接驳估算",
+      "verificationBasis": [
+        "出校点采用 OSM 路网节点 osm_node_10058069707。",
+        "用户确认可步行出校；按菁华路垂足建立校内接驳。"
+      ],
+      "missingEvidence": [],
+      "accessRules": {
+        "direction": "OUTBOUND",
+        "pedestrianAccess": "PERMITTED",
+        "pedestrianAccessBasis": "用户确认此处可步行出校。",
+        "gateOpenHours": "24小时开放",
+        "gateOpenHoursStatus": "APPLICATION_VERIFIED",
+        "timeRestrictions": [],
+        "timeRestrictionBasis": "用户确认24小时开放。"
+      },
+      "sourceRefs": [
+        "S04",
+        "web/data/campus.json",
+        "PROJECT_ALL_GATES_TRIAL_2026_11_20",
+        "USER_WEST_TURNSTILE_2026_12_01"
       ],
       "unavailableReasonCode": null,
       "unavailableReason": null

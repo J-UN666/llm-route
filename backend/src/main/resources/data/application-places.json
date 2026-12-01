@@ -1,5 +1,5 @@
 {
-  "dataVersion": "2026-11-20.1",
+  "dataVersion": "2026-12-01.2",
   "description": "应用地点补充：高德地点搜索返回的 POI 使用 GCJ-02；高德步行端点和轨迹交叉核对另记来源。校园算路接入点、校门方向及其证据单独记录。",
   "places": [
     {
@@ -303,6 +303,36 @@
         "https://lbs.amap.com/api/webservice/guide/api/direction/",
         "PROJECT_ALL_GATES_TRIAL_2026_11_20"
       ]
+    },
+    {
+      "id": "campus_gate_west_turnstile",
+      "kind": "GATE",
+      "verificationStatus": "APPLICATION_VERIFIED",
+      "verifiedAt": "2026-12-01",
+      "displayPosition": {
+        "pointId": "osm_node_10058069707",
+        "longitude": 103.9808792,
+        "latitude": 30.7624154,
+        "coordinateSystem": "WGS84",
+        "positionRole": "gate_exit"
+      },
+      "routingPosition": {
+        "pointId": "osm_node_10058069707",
+        "longitude": 103.9808792,
+        "latitude": 30.7624154,
+        "coordinateSystem": "WGS84",
+        "positionRole": "gate_exit"
+      },
+      "evidence": [
+        {
+          "kind": "user_confirmation",
+          "detail": "用户确认交大兴业北街站 D2 附近步桥的校内侧旋转门可连接菁华路用于步行出校。截图与 OSM turnstile 节点 10058069707 对照，校内接驳按菁华路垂足估算。",
+          "sourceRefs": ["S04", "USER_WEST_TURNSTILE_2026_12_01"]
+        }
+      ],
+      "missingEvidence": [],
+      "conditions": "步行出校，24小时开放。",
+      "sourceRefs": ["S04", "USER_WEST_TURNSTILE_2026_12_01"]
     },
     {
       "id": "C01",
@@ -1235,39 +1265,6 @@
         {
           "kind": "application_policy",
           "detail": "出校点采用 OSM 路网节点 osm_node_8386702126。",
-          "sourceRefs": [
-            "S04",
-            "web/data/campus.json",
-            "PROJECT_ALL_GATES_TRIAL_2026_11_20"
-          ]
-        }
-      ],
-      "missingEvidence": [
-        "实际人行通行与开放时段"
-      ],
-      "conditions": "算路时段不限。",
-      "sourceRefs": [
-        "S04",
-        "web/data/campus.json",
-        "PROJECT_ALL_GATES_TRIAL_2026_11_20"
-      ]
-    },
-    {
-      "id": "osm_node_9893305424",
-      "kind": "GATE",
-      "verificationStatus": "PROJECT_ASSUMED_OPEN",
-      "routingPosition": {
-        "pointId": "osm_node_9893305424",
-        "longitude": 103.9825419,
-        "latitude": 30.759961,
-        "coordinateSystem": "WGS84",
-        "positionRole": "gate_exit"
-      },
-      "unavailableReason": null,
-      "evidence": [
-        {
-          "kind": "application_policy",
-          "detail": "出校点采用 OSM 路网节点 osm_node_9893305424。 OSM 历史标记：locked=yes。",
           "sourceRefs": [
             "S04",
             "web/data/campus.json",

@@ -61,4 +61,4 @@ GRANT SELECT, INSERT, UPDATE ON llmroute.* TO 'llmroute_app'@'127.0.0.1';
 
 ## 路线数据
 
-接驳版本 `2026-11-20.1` 覆盖图书馆、天佑斋 1 号楼和六座校门，校园步行耗时按 1.33 m/s 计算。位置、轨迹与来源见 [地点数据](../backend/src/main/resources/data/application-places.json)和[接驳数据](../backend/src/main/resources/data/campus-connectors.json)。
+接驳版本 `2026-12-01.2` 覆盖图书馆、天佑斋 1 号楼和六个出校点，校园步行耗时按 1.33 m/s 计算。位置、轨迹与来源见 [地点数据](../backend/src/main/resources/data/application-places.json)和[接驳数据](../backend/src/main/resources/data/campus-connectors.json)。

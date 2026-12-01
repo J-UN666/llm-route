@@ -132,6 +132,19 @@ class PlaceServiceTests {
         assertThat(west.displayPosition().pointId()).isEqualTo("amap_poi_B001C80PYA");
         assertThat(west.unavailableReason()).isNull();
         assertThat(placeService.search(null, PlaceKind.GATE)).hasSize(6).allMatch(PlaceCandidate::routingReady);
+        assertThatThrownBy(() -> placeService.getById("osm_node_9893305424"))
+                .isInstanceOf(PlaceNotFoundException.class);
+    }
+
+    @Test
+    void westTurnstileIsSearchableAsItsOwnExit() {
+        assertThat(placeService.search("西门旋转门", PlaceKind.GATE)).first().satisfies(gate -> {
+            assertThat(gate.id()).isEqualTo("campus_gate_west_turnstile");
+            assertThat(gate.routingReady()).isTrue();
+            assertThat(gate.verificationStatus()).isEqualTo("APPLICATION_VERIFIED");
+            assertThat(gate.routingPosition()).isEqualTo(gate.displayPosition());
+            assertThat(gate.routingPosition().pointId()).isEqualTo("osm_node_10058069707");
+        });
     }
 
     @Test

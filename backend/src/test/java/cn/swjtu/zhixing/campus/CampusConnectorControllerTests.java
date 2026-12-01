@@ -39,7 +39,7 @@ class CampusConnectorControllerTests {
         mockMvc.perform(get("/api/campus/connectors")
                         .param("originId", LIBRARY).param("departureTime", DEPARTURE))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.dataVersion").value("2026-11-20.1"))
+                .andExpect(jsonPath("$.dataVersion").value("2026-12-01.2"))
                 .andExpect(jsonPath("$.connectors", hasSize(6)))
                 .andExpect(jsonPath(EAST + ".id", contains("connector_library_east_gate")))
                 .andExpect(jsonPath(EAST + ".verificationStatus", contains("APPLICATION_VERIFIED")))
