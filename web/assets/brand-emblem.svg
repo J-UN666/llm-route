@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0D2B5B"/>
+      <stop offset="52%" stop-color="#1956A6"/>
+      <stop offset="100%" stop-color="#228CE0"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="22%" cy="18%" r="68%">
+      <stop offset="0%" stop-color="#7DD3FC" stop-opacity="0.42"/>
+      <stop offset="55%" stop-color="#38BDF8" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#0A1E3D" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="ribbon" x1="14" y1="48" x2="50" y2="16" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#34D399"/>
+      <stop offset="48%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#FFFFFF"/>
+    </linearGradient>
+    <linearGradient id="ribbonGhost" x1="16" y1="50" x2="48" y2="24" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.2"/>
+      <stop offset="100%" stop-color="#E0F2FE" stop-opacity="0.72"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="8" y1="6" x2="56" y2="58" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.45"/>
+      <stop offset="50%" stop-color="#7DD3FC" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.28"/>
+    </linearGradient>
+  </defs>
+
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#bg)"/>
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#glow)"/>
+  <rect x="2.75" y="2.75" width="58.5" height="58.5" rx="15.25" stroke="url(#rim)" stroke-width="1.5"/>
+
+  <!-- Subtle architectural arch / campus bridge silhouette -->
+  <path d="M12 45 C18 35 28 33 36 33 C44 33 49 36 53 41" stroke="url(#ribbonGhost)" stroke-width="2" stroke-linecap="round" opacity="0.55"/>
+
+  <!-- Main sweeping transit route curve -->
+  <path d="M16 46 C19 30 28 24 36 28 C42 31 46 25 48 18" stroke="url(#ribbon)" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Secondary parallel rail highlight -->
+  <path d="M21 48 C25 36 31 32 38 35 C44 37.5 49 31 51 24" stroke="#BAE6FD" stroke-width="2.1" stroke-linecap="round" opacity="0.72"/>
+
+  <!-- Campus origin node (emerald) -->
+  <circle cx="16" cy="46" r="5.2" fill="#0B2447" stroke="#34D399" stroke-width="2.6"/>
+  <circle cx="16" cy="46" r="2" fill="#A7F3D0"/>
+
+  <!-- City destination spark (warm amber gold) -->
+  <circle cx="48" cy="18" r="7.5" fill="#FDE68A" opacity="0.22"/>
+  <circle cx="48" cy="18" r="3.8" fill="#FBBF24" stroke="#FFFFFF" stroke-width="1.6"/>
+
+  <!-- Crisp compass star glint -->
+  <path d="M22 15 L23.3 18.2 L26.5 19.5 L23.3 20.8 L22 24 L20.7 20.8 L17.5 19.5 L20.7 18.2 Z" fill="#E0F2FE" opacity="0.9"/>
+</svg>

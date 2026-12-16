@@ -5,7 +5,7 @@ spring:
     import: optional:file:./backend/application-local.properties
 
   datasource:
-    url: "${DB_URL:jdbc:mysql://127.0.0.1:3306/llmroute?connectionTimeZone=UTC&characterEncoding=UTF-8}"
+    url: "${DB_URL:jdbc:h2:file:${ZHIXING_CONVERSATION_DB_PATH:${user.home}/.zhixing/conversations}}"
     username: "${DB_USER:}"
     password: "${DB_PASSWORD:}"
     hikari:
@@ -30,6 +30,8 @@ journey:
 
 amap:
   web-service-key: "${AMAP_WEB_SERVICE_KEY:}"
+  js-key: "${AMAP_JS_KEY:}"
+  js-security-code: "${AMAP_JS_SECURITY_CODE:}"
   transit-base-url: "${AMAP_TRANSIT_BASE_URL:https://restapi.amap.com/v3/direction/transit/integrated}"
   connect-timeout-millis: ${AMAP_CONNECT_TIMEOUT_MILLIS:3000}
   read-timeout-millis: ${AMAP_READ_TIMEOUT_MILLIS:10000}
@@ -69,7 +71,7 @@ management:
         liveness:
           include: livenessState
         readiness:
-          include: readinessState,db
+          include: readinessState,conversationSchema
         journeys:
           include: readinessState,campus,transitConfiguration
         chat:

@@ -6,7 +6,20 @@
 !.env.example
 /deploy/runtime.env
 /.local-https/
+# Local H2 conversations and database diagnostics
+*.mv.db
+*.trace.db
+*.lock.db
+*.temp.db
+/.zhixing-local/
 /*.command
+!/一键启动.command
+*.p12
+*.pfx
+*.key
+*.pem
+*.jks
+**/.state/
 
 # Team notes and local acceptance evidence
 /AGENT.md
@@ -37,3 +50,15 @@ Desktop.ini
 .vscode/
 *.iml
 project.private.config.json
+
+# Local exports and packaged releases
+/*.zip
+/*.tar.gz
+/*.tgz
+/*.jar
+/交大智行-*.md
+/coverage/
+/frontend/coverage/
+*.pid
+*.bak
+*.swp

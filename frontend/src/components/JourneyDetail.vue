@@ -1,7 +1,7 @@
 <template>
   <view
     class="journey-detail"
-    :class="{ 'journey-detail-empty': !model.hasPlan }"
+    :class="{ 'journey-detail-empty': !model.hasPlan, 'theme-dark': dark }"
     :data-plan-id="model.planId || ''"
     :data-segment-count="model.segments.length"
   >
@@ -10,6 +10,7 @@
         <text class="jd-title">分段明细</text>
         <text class="jd-count" v-if="model.hasPlan">{{ model.segments.length }} 段</text>
       </view>
+      <button v-if="model.hasPlan" class="jd-copy" @tap="copyJourney">复制行程</button>
     </view>
 
     <!-- 空计划：明确清空状态 -->
@@ -22,7 +23,7 @@
     <template v-else>
       <!-- 方案摘要：校园步行到校门，再换乘城市公交/地铁并到达 -->
       <view class="jd-summary">
-        <view class="jd-summary-row">
+        <view v-if="plan?.gateId || plan?.gateExitPoint" class="jd-summary-row">
           <text class="jd-summary-label">出校点</text>
           <text class="jd-summary-value">{{ gateText }}</text>
         </view>
@@ -65,7 +66,7 @@
               <text class="jd-seq-text">{{ segment.sequence }}</text>
             </view>
             <text class="jd-mode" :style="{ color: segment.color }">{{ segment.modeLabel }}</text>
-            <text class="jd-category">{{ segment.categoryLabel }}</text>
+            <text v-if="segment.categoryLabel !== segment.modeLabel" class="jd-category">{{ segment.categoryLabel }}</text>
             <text class="jd-seg-duration">{{ segment.durationText }}</text>
           </view>
 
@@ -79,17 +80,11 @@
             <text class="jd-station-text">{{ segment.stationText }}</text>
           </view>
 
-          <view class="jd-metrics">
-            <text class="jd-metric">距离 {{ segment.distanceText }}</text>
+          <view v-if="segment.mode !== 'TAXI_WAIT'" class="jd-metrics">
+            <text class="jd-metric">{{ segment.distanceText }}</text>
           </view>
 
-          <view class="jd-trace" :class="{ 'jd-trace-missing': !segment.hasGeometry }">
-            <text class="jd-trace-badge" :class="{ 'jd-trace-badge-missing': !segment.hasGeometry }">
-              {{ segment.hasGeometry ? '有轨迹' : '无轨迹' }}
-            </text>
-            <text class="jd-trace-text">{{ segment.hasGeometry ? '见下方地图' : '此路段仅提供文字说明' }}</text>
-          </view>
-          <text v-if="segment.traceMissingText" class="jd-trace-reason">{{ segment.traceMissingText }}</text>
+          <text v-if="!segment.hasGeometry && segment.mode !== 'TAXI_WAIT'"  class="jd-trace-text">此路段仅提供文字说明</text>
         </view>
       </view>
 
@@ -98,10 +93,6 @@
       </view>
       <view v-if="model.missingGeometryCount > 0" class="jd-warn">
         部分路段缺少地图轨迹。
-      </view>
-
-      <view class="jd-foot">
-        <text class="jd-foot-line">来源 {{ sourcesText }}</text>
       </view>
     </template>
   </view>
@@ -118,7 +109,6 @@ import {
   formatCostValue,
   formatDurationMinutes,
   formatGateName,
-  formatPlanSources,
   formatTransferValue,
   formatWalkingValue,
   isCrossDayArrival
@@ -127,9 +117,14 @@ import {
 interface JourneyDetailProps {
   /** 页面当前选中的方案；失败或无方案时为 null。 */
   plan: JourneyPlan | null;
+  /** 是否使用深色模式。 */
+  dark?: boolean;
+  demo?: boolean;
 }
 
-const props = defineProps<JourneyDetailProps>();
+const props = withDefaults(defineProps<JourneyDetailProps>(), {
+  dark: false
+});
 
 const model = computed(() => buildJourneyDetailModel(props.plan));
 
@@ -154,28 +149,54 @@ const arrivalText = computed(() =>
 const crossDay = computed(() =>
   props.plan ? isCrossDayArrival(props.plan.arrivalTime, props.plan.departureTime) : false
 );
-const sourcesText = computed(() => (props.plan ? formatPlanSources(props.plan.sources) : '未提供'));
+
+function copyJourney(): void {
+  const plan = props.plan;
+  if (!plan) return;
+  const lines = [
+    props.demo ? '交大智行 · 离线示例（非实时路线）' : '交大智行 · 出行参考',
+    [plan.gateExitPoint?.name, plan.destinationPoint?.name].filter(Boolean).join(' → '),
+    departureText.value + ' → ' + arrivalText.value + ' · 全程 ' + durationText.value,
+    ...model.value.segments.map(step =>
+      [step.sequence + '. ' + step.description, step.lineText, step.stationText, step.durationText].filter(Boolean).join(' · ')
+    )
+  ];
+  uni.setClipboardData({
+    data: lines.filter(Boolean).join('\n'),
+    fail: () => uni.showToast({ title: '复制失败，请检查剪贴板权限', icon: 'none' })
+  });
+}
 </script>
 
 <style scoped>
 .journey-detail {
   margin-top: 22rpx;
-  padding: 22rpx 24rpx;
-  border-radius: 18rpx;
-  border: 1rpx solid #e3ecf6;
-  background: linear-gradient(180deg, #f7fbff 0%, #ffffff 46%);
-  box-shadow: 0 4rpx 14rpx rgba(16, 54, 92, 0.05);
+  padding: 24rpx;
+  border-radius: 28rpx;
+  border: 1rpx solid rgba(15, 23, 42, 0.07);
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 6rpx 20rpx rgba(15, 23, 42, 0.05);
 }
 
 .journey-detail-empty {
-  background: #fbfcfd;
+  background: rgba(255, 255, 255, 0.78);
 }
+
+.jd-copy {
+  margin: 0;
+  padding: 0 20rpx;
+  font-size: 26rpx;
+  line-height: 80rpx;
+  border-radius: 20rpx;
+  background: rgba(0, 112, 235, 0.09);
+  color: #0056b8;
+}
+.theme-dark .jd-copy { color: #91caff; }
 
 .jd-head {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  flex-wrap: wrap;
   gap: 8rpx;
 }
 
@@ -186,116 +207,112 @@ const sourcesText = computed(() => (props.plan ? formatPlanSources(props.plan.so
 }
 
 .jd-title {
-  color: #131a24;
-  font-size: 27rpx;
+  font-size: 30rpx;
   font-weight: 700;
+  color: #1d1d1f;
 }
 
 .jd-count {
-  padding: 2rpx 10rpx;
-  border-radius: 8rpx;
-  background: #eaf3fd;
-  color: #1d6fbf;
-  font-size: 19rpx;
+  padding: 4rpx 14rpx;
+  border-radius: 999rpx;
+  font-size: 21rpx;
+  font-weight: 600;
+  color: #007aff;
+  background: rgba(0, 122, 255, 0.12);
 }
 
 .jd-empty {
+  margin-top: 18rpx;
+  padding: 36rpx 24rpx;
+  border-radius: 20rpx;
+  background: #f5f5f7;
   display: flex;
   flex-direction: column;
+  align-items: center;
   gap: 8rpx;
-  margin-top: 16rpx;
-  padding: 18rpx;
-  border-radius: 14rpx;
-  border: 1rpx dashed #d6e1ee;
-  background: #ffffff;
+  text-align: center;
 }
 
 .jd-empty-ico {
-  color: #9fb0c2;
-  font-size: 30rpx;
-  line-height: 1;
+  font-size: 40rpx;
+  color: #8e8e93;
 }
 
 .jd-empty-title {
-  color: #1b2a3a;
-  font-size: 24rpx;
+  font-size: 27rpx;
   font-weight: 600;
+  color: #1d1d1f;
 }
 
 .jd-empty-text {
-  color: #7c8a9c;
-  font-size: 20rpx;
-  line-height: 1.6;
+  font-size: 23rpx;
+  color: #6e6e73;
 }
 
 .jd-summary {
-  margin-top: 16rpx;
-  padding: 16rpx 18rpx;
-  border-radius: 14rpx;
-  border: 1rpx solid #e3edf8;
-  background: #f4f8fd;
+  margin-top: 18rpx;
+  padding: 20rpx;
+  border-radius: 20rpx;
+  background: #f5f5f7;
+  display: flex;
+  flex-direction: column;
+  gap: 10rpx;
 }
 
 .jd-summary-row {
   display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
+  align-items: center;
   gap: 10rpx;
-  padding: 4rpx 0;
+  flex-wrap: wrap;
 }
 
 .jd-summary-label {
-  color: #7c8a9c;
-  font-size: 20rpx;
+  font-size: 22rpx;
+  color: #8e8e93;
+  min-width: 112rpx;
 }
 
 .jd-summary-value {
-  color: #17518c;
-  font-size: 23rpx;
+  font-size: 24rpx;
   font-weight: 600;
-  word-break: break-all;
-}
-
-.jd-summary-note {
-  color: #8a97a7;
-  font-size: 18rpx;
+  color: #1d1d1f;
 }
 
 .jd-cross-day {
-  padding: 2rpx 8rpx;
-  border-radius: 6rpx;
-  background: #fff4e0;
-  color: #9a5b00;
+  padding: 2rpx 10rpx;
+  border-radius: 999rpx;
+  font-size: 19rpx;
+  font-weight: 600;
+  color: #995500;
+  background: rgba(255, 159, 10, 0.18);
 }
 
 .jd-summary-grid {
+  margin-top: 8rpx;
   display: flex;
-  gap: 10rpx;
-  margin-top: 12rpx;
+  gap: 8rpx;
 }
 
 .jd-summary-cell {
   flex: 1;
-  min-width: 0;
+  padding: 12rpx 8rpx;
+  border-radius: 14rpx;
+  background: rgba(255, 255, 255, 0.90);
   display: flex;
   flex-direction: column;
+  align-items: center;
   gap: 4rpx;
-  padding: 10rpx 12rpx;
-  border-radius: 10rpx;
-  border: 1rpx solid #e9eff6;
-  background: #ffffff;
 }
 
 .jd-cell-label {
-  color: #7c8a9c;
-  font-size: 18rpx;
+  font-size: 19rpx;
+  color: #8e8e93;
 }
 
 .jd-cell-value {
-  color: #1b2a3a;
-  font-size: 21rpx;
-  font-weight: 600;
-  word-break: break-all;
+  font-size: 23rpx;
+  font-weight: 700;
+  color: #1d1d1f;
 }
 
 .jd-list {
@@ -306,44 +323,29 @@ const sourcesText = computed(() => (props.plan ? formatPlanSources(props.plan.so
 }
 
 .jd-seg {
-  padding: 16rpx 18rpx;
-  border-radius: 14rpx;
-  border: 1rpx solid #e9eff6;
-  border-left-width: 8rpx;
-  background: #ffffff;
-}
-
-.jd-seg-campus {
-  border-left-color: #2e7d32;
-}
-
-.jd-seg-city-walk {
-  border-left-color: #f57f17;
-}
-
-.jd-seg-ride {
-  border-left-color: #1d6fbf;
-}
-
-.jd-seg-other {
-  border-left-color: #6d4c41;
+  padding: 18rpx 20rpx;
+  border-radius: 20rpx;
+  background: #f8f8fa;
+  border: 1rpx solid rgba(15, 23, 42, 0.06);
+  display: flex;
+  flex-direction: column;
+  gap: 8rpx;
 }
 
 .jd-seg-missing {
-  border-left-style: dashed;
-  background: #fdfdfd;
+  border-style: dashed;
+  border-color: rgba(255, 159, 10, 0.45);
 }
 
 .jd-seg-head {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
   gap: 10rpx;
 }
 
 .jd-seq {
-  width: 34rpx;
-  height: 34rpx;
+  width: 36rpx;
+  height: 36rpx;
   border-radius: 50%;
   display: flex;
   align-items: center;
@@ -352,136 +354,134 @@ const sourcesText = computed(() => (props.plan ? formatPlanSources(props.plan.so
 }
 
 .jd-seq-text {
-  color: #ffffff;
-  font-size: 19rpx;
+  font-size: 21rpx;
   font-weight: 700;
-  line-height: 1;
+  color: #ffffff;
 }
 
 .jd-mode {
-  font-size: 24rpx;
+  font-size: 25rpx;
   font-weight: 700;
 }
 
 .jd-category {
-  padding: 2rpx 8rpx;
-  border-radius: 6rpx;
-  background: #f1f5fa;
-  color: #5d6b7c;
-  font-size: 17rpx;
+  padding: 2rpx 12rpx;
+  border-radius: 999rpx;
+  font-size: 20rpx;
+  color: #6e6e73;
+  background: rgba(118, 118, 128, 0.12);
 }
 
 .jd-seg-duration {
   margin-left: auto;
-  color: #5d6b7c;
-  font-size: 19rpx;
+  font-size: 24rpx;
+  font-weight: 700;
+  color: #1d1d1f;
 }
 
 .jd-desc {
-  display: block;
-  margin-top: 10rpx;
-  color: #1b2a3a;
-  font-size: 22rpx;
-  line-height: 1.55;
-}
-
-.jd-line,
-.jd-station {
-  margin-top: 8rpx;
-  padding: 8rpx 12rpx;
-  border-radius: 10rpx;
-  background: #f4f8fd;
+  font-size: 25rpx;
+  color: #1d1d1f;
+  line-height: 1.5;
 }
 
 .jd-line-text {
-  color: #17518c;
-  font-size: 20rpx;
-  line-height: 1.5;
+  display: inline-block;
+  padding: 4rpx 14rpx;
+  border-radius: 10rpx;
+  font-size: 22rpx;
   font-weight: 600;
+  color: #007aff;
+  background: rgba(0, 122, 255, 0.11);
 }
 
 .jd-station-text {
-  color: #1b2a3a;
-  font-size: 20rpx;
-  line-height: 1.5;
+  font-size: 23rpx;
+  color: #515154;
 }
 
 .jd-metrics {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8rpx 16rpx;
-  margin-top: 10rpx;
+  align-items: center;
+  gap: 12rpx;
 }
 
 .jd-metric {
-  color: #7c8a9c;
-  font-size: 18rpx;
-  line-height: 1.5;
-}
-
-.jd-trace {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 10rpx;
-  margin-top: 10rpx;
-  padding-top: 10rpx;
-  border-top: 1rpx dashed #e2e9f2;
-}
-
-.jd-trace-badge {
-  padding: 2rpx 8rpx;
-  border-radius: 6rpx;
-  background: #e8f5e9;
-  color: #2e7d32;
-  font-size: 17rpx;
-  flex-shrink: 0;
-}
-
-.jd-trace-badge-missing {
-  background: #fff4e0;
-  color: #9a5b00;
+  font-size: 21rpx;
+  color: #8e8e93;
 }
 
 .jd-trace-text {
-  color: #8a97a7;
-  font-size: 18rpx;
-  line-height: 1.5;
-  word-break: break-all;
-}
-
-.jd-trace-reason {
-  display: block;
-  margin-top: 6rpx;
-  color: #9a5b00;
-  font-size: 18rpx;
-  line-height: 1.5;
+  font-size: 23rpx;
+  color: #73520c;
 }
 
 .jd-warn {
-  margin-top: 12rpx;
-  padding: 10rpx 12rpx;
-  border-radius: 10rpx;
-  background: #fff8eb;
-  color: #8a5a00;
-  font-size: 19rpx;
-  line-height: 1.55;
+  margin-top: 14rpx;
+  padding: 14rpx 18rpx;
+  border-radius: 16rpx;
+  background: rgba(255, 159, 10, 0.14);
+  border: 1rpx solid rgba(255, 159, 10, 0.30);
+  color: #995500;
+  font-size: 22rpx;
 }
 
-.jd-foot {
-  margin-top: 16rpx;
-  padding-top: 12rpx;
-  border-top: 1rpx dashed #e2e9f2;
-  display: flex;
-  flex-direction: column;
-  gap: 6rpx;
+/* ---------- Dark Mode ---------- */
+.journey-detail.theme-dark {
+  border-color: rgba(255, 255, 255, 0.10);
+  background: #222630;
+  box-shadow: 0 8rpx 24rpx rgba(0, 0, 0, 0.34);
 }
 
-.jd-foot-line {
-  color: #8a97a7;
-  font-size: 18rpx;
-  line-height: 1.5;
-  word-break: break-all;
+.journey-detail.theme-dark .jd-title,
+.journey-detail.theme-dark .jd-empty-title,
+.journey-detail.theme-dark .jd-summary-value,
+.journey-detail.theme-dark .jd-cell-value,
+.journey-detail.theme-dark .jd-seg-duration,
+.journey-detail.theme-dark .jd-desc {
+  color: #f5f5f7;
 }
 
+.journey-detail.theme-dark .jd-count {
+  color: #409cff;
+  background: rgba(10, 132, 255, 0.22);
+}
+
+.journey-detail.theme-dark .jd-empty,
+.journey-detail.theme-dark .jd-summary,
+.journey-detail.theme-dark .jd-seg {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+.journey-detail.theme-dark .jd-summary-cell {
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.journey-detail.theme-dark .jd-category {
+  color: #d1d1d6;
+  background: rgba(255, 255, 255, 0.10);
+}
+
+.journey-detail.theme-dark .jd-station-text {
+  color: #d1d1d6;
+}
+
+.journey-detail.theme-dark .jd-empty-text,
+.journey-detail.theme-dark .jd-summary-label,
+.journey-detail.theme-dark .jd-cell-label,
+.journey-detail.theme-dark .jd-metric,
+.journey-detail.theme-dark .jd-trace-text {
+  color: #98989d;
+}
+
+.journey-detail.theme-dark .jd-line-text {
+  color: #64b5ff;
+  background: rgba(10, 132, 255, 0.22);
+}
+
+.journey-detail.theme-dark .jd-warn {
+  color: #ffd60a;
+  background: rgba(255, 159, 10, 0.16);
+}
 </style>

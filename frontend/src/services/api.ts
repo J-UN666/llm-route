@@ -14,6 +14,7 @@ import type { AssistantReply, AssistantSession, AssistantSnapshot, AssistantSubm
 
 const FALLBACK_API_BASE_URL = 'http://127.0.0.1:8080';
 const REQUEST_TIMEOUT_MS = 15000;
+const JOURNEY_TIMEOUT_MS = 30_000;
 const BEIJING_OFFSET_MINUTES = 8 * 60;
 
 function normalizeBaseUrl(value: unknown): string {
@@ -38,13 +39,19 @@ export interface ServiceConfigStatus {
   model: string | null;
 }
 
+export interface ServiceAvailability {
+  routingConfigured: boolean;
+  modelConfigured: boolean;
+  demo: boolean;
+}
+
 let serviceMode: ServiceMode = 'default';
 let serviceToken: string | null = null;
 
 /** 后端错误 code 到可理解中文提示的映射；未知 code 回退服务端 message。 */
 const ERROR_HINTS: Record<string, string> = {
   NETWORK_ERROR: '无法连接行程服务，请确认后端已启动、手机与电脑在同一网络，并检查 API 地址配置。',
-  NETWORK_TIMEOUT: '行程服务响应超时，请稍后重试；高峰期查询可能需要更久。',
+  NETWORK_TIMEOUT: '等待行程服务响应超时，请稍后重试。',
   INVALID_PARAMETER: '查询参数不完整或格式不正确，请检查起点、终点和出发时间。',
   INVALID_REQUEST: '查询参数不完整或格式不正确，请检查起点、终点和出发时间。',
   INVALID_SCOPE: '地点查询范围不合法，请刷新页面后重试。',
@@ -179,8 +186,9 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 /** GET /api/places：关键词 + 范围查询地点候选。 */
 export async function searchPlaces(keyword: string, scope: PlaceScope): Promise<PlaceCandidate[]> {
   const trimmed = keyword.trim();
-  if (!trimmed) return [];
-  const query = `keyword=${encodeURIComponent(trimmed)}&scope=${encodeURIComponent(scope)}`;
+  if (!trimmed && scope !== 'CAMPUS') return [];
+  const query = trimmed ? `keyword=${encodeURIComponent(trimmed)}&scope=${scope}`
+    : 'scope=CAMPUS&routableOnly=true';
   const response = await requestRaw({
     path: `/api/places?${query}`,
     method: 'GET',
@@ -208,12 +216,13 @@ export async function planJourney(request: JourneyRequest): Promise<JourneyRespo
     originId: request.originId,
     destinationId: request.destinationId,
     departureTime: request.departureTime,
-    preference: request.preference
+    preference: request.preference, ranking: request.kind === "pareto" ? "PARETO" : undefined
   };
   const response = await requestRaw({
     path: '/api/journeys',
     method: 'POST',
     data: requestBody,
+    timeout: JOURNEY_TIMEOUT_MS,
     header: personalHeaders()
   });
   if (response.statusCode !== 200) {
@@ -239,7 +248,7 @@ export async function planJourney(request: JourneyRequest): Promise<JourneyRespo
 
 const ASSISTANT_TIMEOUT_MS = 60_000;
 
-async function assistantRequest<T>(config: RequestConfig, expectedStatus = 200): Promise<T> {
+export async function requestJson<T>(config: RequestConfig, expectedStatus = 200): Promise<T> {
   const response = await requestRaw(config);
   if (response.statusCode !== expectedStatus) {
     throw createHttpError(response.statusCode, response.data);
@@ -255,7 +264,7 @@ export function setServiceMode(mode: ServiceMode): void {
   serviceMode = mode;
 }
 
-function personalHeaders(): Record<string, string> {
+export function personalHeaders(): Record<string, string> {
   if (serviceMode === 'default') return {};
   if (PERSONAL_CONFIG_ENABLED && serviceToken) return { 'X-Service-Token': serviceToken };
   throw new ApiRequestError({
@@ -272,7 +281,7 @@ async function configRequest<T>(
   }
   const token = serviceToken;
   try {
-    return await assistantRequest<T>({
+    return await requestJson<T>({
       path: `/api/service-config${suffix}`, method, data, timeout: ASSISTANT_TIMEOUT_MS,
       header: token ? { 'X-Service-Token': token } : undefined
     }, expectedStatus);
@@ -290,6 +299,17 @@ export function getModelOptions(): Promise<{ provider: string; models: string[] 
 
 export function getServiceConfig(): Promise<ServiceConfigStatus | null> {
   return serviceToken ? configRequest('GET') : Promise.resolve(null);
+}
+
+export async function getServiceAvailability(): Promise<ServiceAvailability> {
+  if (getServiceMode() === 'personal') {
+    const current = await getServiceConfig().catch((error: unknown) => {
+      if (error instanceof ApiRequestError && error.code === 'SERVICE_CONFIG_EXPIRED') return null;
+      throw error;
+    });
+    return { routingConfigured: current?.amapVerified === true, modelConfigured: current?.modelVerified === true, demo: false };
+  }
+  return requestJson<ServiceAvailability>({ path: '/api/service-availability', method: 'GET', timeout: 4000 });
 }
 
 export async function verifyServiceKey(service: PersonalService, key: string, model?: string): Promise<ServiceConfigStatus> {
@@ -318,19 +338,19 @@ function ownerHeader(session: AssistantSession): Record<string, string> {
 }
 
 export function createAssistantSession(): Promise<AssistantSession> {
-  return assistantRequest({ path: '/api/assistant/conversations', method: 'POST' }, 201);
+  return requestJson({ path: '/api/assistant/conversations', method: 'POST' }, 201);
 }
 
 export function getAssistantSession(session: AssistantSession): Promise<AssistantSnapshot> {
-  return assistantRequest({ path: sessionPath(session), method: 'GET', header: ownerHeader(session) });
+  return requestJson({ path: sessionPath(session), method: 'GET', header: ownerHeader(session) });
 }
 
 export function closeAssistantSession(session: AssistantSession): Promise<void> {
-  return assistantRequest({ path: `${sessionPath(session)}/close`, method: 'POST', header: ownerHeader(session) }, 204);
+  return requestJson({ path: `${sessionPath(session)}/close`, method: 'POST', header: ownerHeader(session) }, 204);
 }
 
 export function getAssistantJourney(session: AssistantSession, requestId: string): Promise<JourneyResponse> {
-  return assistantRequest({
+  return requestJson({
     path: `${sessionPath(session)}/journeys/${encodeURIComponent(requestId)}`,
     method: 'GET',
     header: ownerHeader(session)
@@ -338,7 +358,7 @@ export function getAssistantJourney(session: AssistantSession, requestId: string
 }
 
 export function sendAssistantTurn(session: AssistantSession, submission: AssistantSubmission): Promise<AssistantReply> {
-  return assistantRequest({
+  return requestJson({
     path: '/api/assistant/query',
     method: 'POST',
     header: { ...ownerHeader(session), ...personalHeaders() },

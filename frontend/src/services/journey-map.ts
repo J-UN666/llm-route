@@ -11,6 +11,8 @@
  */
 
 import type { JourneyPlan, JourneyPoint, JourneySegment } from '@/types/journey';
+import { boundary, roads, buildings } from '../../../web/data/campus.json';
+import chengduBasemap from '../../../web/data/chengdu-basemap.json';
 import {
   MAP_INTERNAL_COORDINATE_SYSTEM,
   segmentStyle,
@@ -74,11 +76,22 @@ export interface JourneyMapModel {
   /** 缺坐标而未绘制的角色提示（起点/出校点/终点），供组件显示。 */
   missingMarkerNotes: string[];
   gateText: string;
-  sources: string[];
+
   queriedAt: string | null;
   campusDataVersion: string | null;
   departureTime: string | null;
   arrivalTime: string | null;
+}
+
+export interface JourneyMapTransform {
+  /** 缩放倍率（1 为默认适配视野，范围 0.45 ~ 6）。 */
+  zoom?: number;
+  /** 旋转角度（度，0 为正北朝上）。 */
+  rotationDeg?: number;
+  /** 屏幕 X 方向平移偏移（CSS 像素）。 */
+  panX?: number;
+  /** 屏幕 Y 方向平移偏移（CSS 像素）。 */
+  panY?: number;
 }
 
 export interface JourneyMapViewport {
@@ -89,7 +102,10 @@ export interface JourneyMapViewport {
   scale: number;
   centerX: number;
   centerY: number;
+  zoom: number;
+  rotationDeg: number;
   project(longitude: number, latitude: number): [number, number];
+  projectWorld(x: number, y: number): [number, number];
 }
 
 export interface JourneyMapDrawReport {
@@ -338,11 +354,12 @@ const MARKER_MISSING_NOTES: Array<{ role: JourneyMapMarkerRole; text: string }> 
   { role: 'destination', text: '终点坐标未提供' }
 ];
 
-function buildMissingMarkerNotes(markers: JourneyMapMarker[], section: JourneyMapSection): string[] {
+function buildMissingMarkerNotes(markers: JourneyMapMarker[], section: JourneyMapSection, hasGate: boolean): string[] {
   const roles = new Set(markers.map((marker) => marker.role));
   return MARKER_MISSING_NOTES.filter((item) =>
     !roles.has(item.role) && !(section === 'campus' && item.role === 'destination')
       && !(section === 'city' && item.role === 'origin')
+      && (hasGate || item.role !== 'gate')
   ).map((item) => item.text);
 }
 
@@ -381,7 +398,19 @@ function pointFromGeometry(segment: JourneyMapDrawSegment, atStart: boolean): Jo
 }
 
 function pushMarker(markers: JourneyMapMarker[], marker: JourneyMapMarker | null): void {
-  if (marker && !markers.some((existing) => existing.key === marker.key)) {
+  if (!marker) return;
+  // 同一站点的下车、换乘和无轨迹步行端点共用一个标记，保留分段明细。
+  const locationKey = (item: JourneyMapMarker) => item.key.slice(item.key.indexOf(':') + 1);
+  const index = markers.findIndex(existing => locationKey(existing) === locationKey(marker));
+  if (index < 0) {
+    markers.push(marker);
+    return;
+  }
+  const previous = markers[index];
+  if (previous.role === 'walk' || (previous.role === 'alighting' && marker.role === 'boarding')
+      || (marker.role === 'destination' && previous.role !== 'origin' && previous.role !== 'gate')) {
+    markers[index] = marker;
+  } else if (previous.role !== marker.role && ['origin', 'gate', 'destination'].includes(marker.role)) {
     markers.push(marker);
   }
 }
@@ -402,7 +431,7 @@ export function buildJourneyMapModel(
       missingGeometryCount: 0,
       missingMarkerNotes: [],
       gateText: '未提供',
-      sources: [],
+
       queriedAt: null,
       campusDataVersion: null,
       departureTime: null,
@@ -415,29 +444,33 @@ export function buildJourneyMapModel(
   const markers: JourneyMapMarker[] = [];
 
   const campusIndex = segments.findIndex((segment) => segment.category === 'campus');
-  const firstSegment = rawSegments[campusIndex] || null;
+  const campusSegment = rawSegments[campusIndex];
+  const hasGate = Boolean(campusSegment || plan.gateId || plan.gateExitPoint);
+  const originIndex = hasGate ? campusIndex : 0;
+  const originSegment = rawSegments[originIndex];
+  const originName = originSegment?.fromPoint?.name || (hasGate ? '校园起点' : '城市起点');
   const lastIndex = segments.length - 1;
   const lastSegment = segments[lastIndex]?.category !== 'campus' ? rawSegments[lastIndex] : null;
 
-  // 起点：校园段 fromPoint；只有首段（校园接驳段）几何可作兜底。
-  // 首段坐标也缺失时不要拿后续城市段的首点冒充校园起点，宁可不画并提示“起点坐标未提供”。
+  // 优先使用起点所在分段提供的坐标或轨迹首点。
   let originMarker = buildMarker(
     'origin',
-    (firstSegment && firstSegment.fromPoint && firstSegment.fromPoint.name) || '校园起点',
-    1,
-    firstSegment ? firstSegment.fromPoint : null,
-    firstSegment ? segmentSourceCoordinateSystem(firstSegment) : null
+    originName,
+    originSegment?.sequence ?? null,
+    originSegment?.fromPoint ?? null,
+    originSegment ? segmentSourceCoordinateSystem(originSegment) : null
   );
-  if (!originMarker && segments[campusIndex]) {
-    const fallback = pointFromGeometry(segments[campusIndex], true);
+  const originTrace = segments[originIndex];
+  if (!originMarker && originTrace) {
+    const fallback = pointFromGeometry(originTrace, true);
     if (fallback) {
       originMarker = {
         role: 'origin',
-        key: `origin:校园起点:${fallback.longitude.toFixed(6)}:${fallback.latitude.toFixed(6)}`,
-        label: '起点·校园起点',
-        sequence: 1,
+        key: `origin:${originName}:${fallback.longitude.toFixed(6)}:${fallback.latitude.toFixed(6)}`,
+        label: `起点·${originName}`,
+        sequence: originSegment?.sequence ?? null,
         color: MARKER_STYLES.origin.color,
-        sourceCoordinateSystem: segments[campusIndex].sourceCoordinateSystem,
+        sourceCoordinateSystem: originTrace.sourceCoordinateSystem,
         points: fallback
       };
     }
@@ -445,11 +478,11 @@ export function buildJourneyMapModel(
   if (section !== 'city') pushMarker(markers, originMarker);
 
   // 出校点：plan.gateExitPoint；缺失时退回校园段 toPoint。
-  const gatePoint = plan.gateExitPoint || (firstSegment ? firstSegment.toPoint : null);
+  const gatePoint = plan.gateExitPoint || campusSegment?.toPoint || null;
   const gateName = (plan.gateExitPoint && plan.gateExitPoint.name) || plan.gateId || '未提供';
   pushMarker(
     markers,
-    buildMarker('gate', gateName, null, gatePoint, firstSegment ? segmentSourceCoordinateSystem(firstSegment) : null)
+    buildMarker('gate', gateName, null, gatePoint, campusSegment ? segmentSourceCoordinateSystem(campusSegment) : null)
   );
 
   // 上下车站：只取实际乘车段；点名优先 segment 字段，坐标优先 fromPoint/toPoint。
@@ -537,9 +570,9 @@ export function buildJourneyMapModel(
     hasDrawableGeometry,
     drawableSegmentCount,
     missingGeometryCount,
-    missingMarkerNotes: buildMissingMarkerNotes(markers, section),
+    missingMarkerNotes: buildMissingMarkerNotes(markers, section, hasGate),
     gateText: gateName,
-    sources: Array.isArray(plan.sources) ? plan.sources.slice() : [],
+
     queriedAt: plan.queriedAt || null,
     campusDataVersion: plan.campusDataVersion || null,
     departureTime: plan.departureTime || null,
@@ -572,7 +605,8 @@ export function fitJourneyMapViewport(
   model: JourneyMapModel,
   width: number,
   height: number,
-  padding = 26
+  padding = 26,
+  transform?: JourneyMapTransform
 ): JourneyMapViewport | null {
   if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
     return null;
@@ -613,11 +647,30 @@ export function fitJourneyMapViewport(
   const safePadding = Math.max(0, Math.min(padding, Math.min(width, height) / 4));
   const usableWidth = width - safePadding * 2;
   const usableHeight = height - safePadding * 2;
-  const scale = Math.min(usableWidth / spanX, usableHeight / spanY);
-  if (!Number.isFinite(scale) || scale <= 0) return null;
+  const baseScale = Math.min(usableWidth / spanX, usableHeight / spanY);
+  if (!Number.isFinite(baseScale) || baseScale <= 0) return null;
+
+  const zoom = clamp(typeof transform?.zoom === 'number' && Number.isFinite(transform.zoom) ? transform.zoom : 1, 0.45, 6);
+  const rotationDeg =
+    typeof transform?.rotationDeg === 'number' && Number.isFinite(transform.rotationDeg)
+      ? ((transform.rotationDeg % 360) + 360) % 360
+      : 0;
+  const panX = typeof transform?.panX === 'number' && Number.isFinite(transform.panX) ? transform.panX : 0;
+  const panY = typeof transform?.panY === 'number' && Number.isFinite(transform.panY) ? transform.panY : 0;
+  const scale = baseScale * zoom;
+  const rad = (rotationDeg * PI) / 180;
+  const cosA = Math.cos(rad);
+  const sinA = Math.sin(rad);
 
   const centerX = (minX + maxX) / 2;
   const centerY = (minY + maxY) / 2;
+  function projectWorld(x: number, y: number): [number, number] {
+    const dx = (x - centerX) * scale;
+    // Web Mercator 世界坐标和 Canvas 的 Y 轴均向南增大。
+    const dy = (y - centerY) * scale;
+    return [dx * cosA - dy * sinA + width / 2 + panX,
+      dx * sinA + dy * cosA + height / 2 + panY];
+  }
 
   return {
     width,
@@ -626,18 +679,161 @@ export function fitJourneyMapViewport(
     scale,
     centerX,
     centerY,
+    zoom,
+    rotationDeg,
+    projectWorld,
     project(longitude: number, latitude: number): [number, number] {
       const world = projectToWorld(longitude, latitude);
-      return [
-        (world.x - centerX) * scale + width / 2,
-        (centerY - world.y) * scale + height / 2
-      ];
+      return projectWorld(world.x, world.y);
     }
   };
 }
 
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
+}
+
+function campusPath(points: number[][]): [number, number][] {
+  return points.map(([longitude, latitude]) => wgs84ToGcj02(longitude, latitude));
+}
+
+const offlineCampus = {
+  boundary: boundary.map(campusPath),
+  roads: roads.map(([points]) => campusPath(points as number[][])),
+  buildings: buildings.map(({ r }) => campusPath(r))
+};
+
+function projectCityPoint(longitude: number, latitude: number) {
+  return projectToWorld(...wgs84ToGcj02(longitude, latitude));
+}
+
+function projectCityLines(lines: number[][]) {
+  const [originLongitude, originLatitude] = chengduBasemap.origin;
+  const precision = chengduBasemap.precision;
+  return lines.map((line) => {
+    // 离线线段使用差分整数编码，缩小小程序包体。
+    let longitude = originLongitude * precision;
+    let latitude = originLatitude * precision;
+    const points: Array<ReturnType<typeof projectCityPoint>> = [];
+    for (let index = 0; index < line.length; index += 2) {
+      longitude += line[index];
+      latitude += line[index + 1];
+      points.push(projectCityPoint(longitude / precision, latitude / precision));
+    }
+    return points;
+  });
+}
+
+const offlineCity = {
+  waterways: projectCityLines(chengduBasemap.waterways),
+  roads: projectCityLines(chengduBasemap.roads),
+  expressways: projectCityLines(chengduBasemap.expressways),
+  labels: chengduBasemap.labels.map(([label, longitude, latitude, rank]) => ({
+    label: String(label), rank: Number(rank), ...projectCityPoint(Number(longitude), Number(latitude))
+  }))
+};
+
+function drawCityBasemap(ctx: CanvasRenderingContext2D, viewport: JourneyMapViewport, dark: boolean): void {
+  function drawLines(lines: typeof offlineCity.roads, color: string, width: number): void {
+    ctx.beginPath();
+    for (const line of lines) {
+      const first = line[0];
+      ctx.moveTo(...viewport.projectWorld(first.x, first.y));
+      for (let index = 1; index < line.length; index += 1) {
+        const point = line[index];
+        ctx.lineTo(...viewport.projectWorld(point.x, point.y));
+      }
+    }
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.stroke();
+  }
+
+  ctx.save();
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  drawLines(offlineCity.waterways, dark ? '#3d687d' : '#8ab8cf', 1.55);
+  drawLines(offlineCity.roads, dark ? '#454d60' : '#c6c1b4', 1.05);
+  drawLines(offlineCity.expressways, dark ? '#75624d' : '#ceac78', 1.5);
+
+  const occupied = new Set<string>();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for (const label of offlineCity.labels) {
+    const [x, y] = viewport.projectWorld(label.x, label.y);
+    if (x < 38 || x > viewport.width - 38 || y < 12 || y > viewport.height - 12) continue;
+    const slot = `${Math.floor(x / 75)}:${Math.floor(y / 34)}`;
+    if (occupied.has(slot)) continue;
+    occupied.add(slot);
+    ctx.font = label.rank <= 5 ? 'bold 12px sans-serif' : '10px sans-serif';
+    ctx.strokeStyle = dark ? '#11161f' : '#f4f3ee';
+    ctx.lineWidth = 2.8;
+    ctx.fillStyle = dark ? '#b6bec9' : '#5a605e';
+    ctx.strokeText(label.label, x, y);
+    ctx.fillText(label.label, x, y);
+  }
+  ctx.restore();
+}
+
+function drawCampusBasemap(ctx: CanvasRenderingContext2D, viewport: JourneyMapViewport, dark: boolean): void {
+  function trace(points: [number, number][], closed = false): void {
+    const [first, ...rest] = points;
+    ctx.moveTo(...viewport.project(...first));
+    for (const point of rest) ctx.lineTo(...viewport.project(...point));
+    if (closed) ctx.closePath();
+  }
+
+  ctx.save();
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+
+  ctx.beginPath();
+  for (const ring of offlineCampus.boundary) trace(ring, true);
+  ctx.fillStyle = dark ? '#162923' : '#e2f0df';
+  ctx.strokeStyle = dark ? '#2f5e4d' : '#96ba99';
+  ctx.lineWidth = 1.2;
+  ctx.fill();
+  ctx.stroke();
+
+  // Dual-pass cased campus roads for Apple Maps crispness in both light & dark modes
+  ctx.beginPath();
+  for (const road of offlineCampus.roads) trace(road);
+  ctx.strokeStyle = dark ? '#0d121a' : '#d5d1c6';
+  ctx.lineWidth = 3.2;
+  ctx.stroke();
+
+  ctx.beginPath();
+  for (const road of offlineCampus.roads) trace(road);
+  ctx.strokeStyle = dark ? '#344056' : '#ffffff';
+  ctx.lineWidth = 1.8;
+  ctx.stroke();
+
+  ctx.beginPath();
+  for (const ring of offlineCampus.buildings) trace(ring, true);
+  ctx.fillStyle = dark ? '#242d3e' : '#eee9df';
+  ctx.strokeStyle = dark ? '#3e4b64' : '#ccc3b4';
+  ctx.lineWidth = 0.8;
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawRoundedPill(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number
+): void {
+  const radius = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + radius, y);
+  ctx.arcTo(x + w, y, x + w, y + h, radius);
+  ctx.arcTo(x + w, y + h, x, y + h, radius);
+  ctx.arcTo(x, y + h, x, y, radius);
+  ctx.arcTo(x, y, x + w, y, radius);
+  ctx.closePath();
 }
 
 function drawCircleMarker(
@@ -649,18 +845,28 @@ function drawCircleMarker(
   labelAbove: boolean,
   labelSlot: number,
   viewWidth: number,
-  viewHeight: number
+  viewHeight: number,
+  dark = false,
+  rotationDeg = 0
 ): { filled: boolean; labeled: boolean } {
   ctx.save();
+  ctx.globalAlpha = 0.22;
   ctx.beginPath();
-  ctx.arc(x, y, 6, 0, Math.PI * 2);
-  ctx.fillStyle = '#ffffff';
-  ctx.fill();
-  ctx.beginPath();
-  ctx.arc(x, y, 4, 0, Math.PI * 2);
+  ctx.arc(x, y, 10, 0, Math.PI * 2);
   ctx.fillStyle = color;
   ctx.fill();
-  ctx.lineWidth = 1.5;
+  ctx.restore();
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(x, y, 6.2, 0, Math.PI * 2);
+  ctx.fillStyle = dark ? '#1c1f26' : '#ffffff';
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(x, y, 4.3, 0, Math.PI * 2);
+  ctx.fillStyle = color;
+  ctx.fill();
+  ctx.lineWidth = 1.6;
   ctx.strokeStyle = '#ffffff';
   ctx.stroke();
   ctx.restore();
@@ -668,31 +874,37 @@ function drawCircleMarker(
   const dir = labelAbove ? -1 : 1;
   const canvasWidth = viewWidth > 0 ? viewWidth : ctx.canvas ? ctx.canvas.width : 0;
   const canvasHeight = viewHeight > 0 ? viewHeight : ctx.canvas ? ctx.canvas.height : 0;
+  const pillH = 20;
   const labelY = clamp(
-    y + dir * (15 + labelSlot * 14),
-    10,
-    canvasHeight > 0 ? canvasHeight - 6 : y + dir * 15
+    y + dir * (19 + labelSlot * 22),
+    pillH / 2 + 4,
+    canvasHeight > 0 ? canvasHeight - pillH / 2 - 4 : y + dir * 19
   );
   ctx.save();
-  ctx.font = '11px sans-serif';
+  ctx.font = '600 10.5px -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  // 文字左右留白：按实际文本宽度把标签夹在画布内，避免长地名在边缘被截断。
-  const measured = typeof ctx.measureText === 'function' ? ctx.measureText(label).width : label.length * 11;
-  const halfWidth = measured / 2;
+  const measured = typeof ctx.measureText === 'function' ? ctx.measureText(label).width : label.length * 10.5;
+  const pillW = Math.min(measured + 16, canvasWidth > 0 ? canvasWidth - 12 : measured + 16);
+  const halfWidth = pillW / 2;
+  const compassReservedRight = labelY < 48 && Math.abs(rotationDeg % 360) > 0.5 ? 48 : 4;
+  const maxLabelCenterX = canvasWidth - halfWidth - compassReservedRight;
   const labelX =
-    canvasWidth > 0 && halfWidth * 2 + 8 <= canvasWidth
-      ? clamp(x, halfWidth + 4, canvasWidth - halfWidth - 4)
+    canvasWidth > 0 && pillW + 8 <= canvasWidth
+      ? clamp(x, halfWidth + 4, Math.max(halfWidth + 4, maxLabelCenterX))
       : canvasWidth > 0
         ? canvasWidth / 2
         : x;
-  if (typeof ctx.strokeText === 'function') {
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = 'rgba(255,255,255,0.92)';
-    ctx.strokeText(label, labelX, labelY);
-  }
-  ctx.fillStyle = '#1b2a3a';
-  ctx.fillText(label, labelX, labelY);
+
+  drawRoundedPill(ctx, labelX - halfWidth, labelY - pillH / 2, pillW, pillH, 10);
+  ctx.fillStyle = dark ? 'rgba(28, 32, 42, 0.92)' : 'rgba(255, 255, 255, 0.94)';
+  ctx.fill();
+  ctx.lineWidth = 0.8;
+  ctx.strokeStyle = dark ? 'rgba(255, 255, 255, 0.16)' : 'rgba(15, 23, 42, 0.10)';
+  ctx.stroke();
+
+  ctx.fillStyle = dark ? '#f5f5f7' : '#1d1d1f';
+  ctx.fillText(label, labelX, labelY + 0.5);
   ctx.restore();
   return { filled: true, labeled: true };
 }
@@ -704,18 +916,40 @@ function drawCircleMarker(
 export function drawJourneyMap(
   ctx: CanvasRenderingContext2D,
   model: JourneyMapModel,
-  viewport: JourneyMapViewport | null
+  viewport: JourneyMapViewport | null,
+  theme: 'light' | 'dark' = 'light',
+  section: JourneyMapSection = 'campus'
 ): JourneyMapDrawReport {
+  const dark = theme === 'dark';
   const width = viewport ? viewport.width : ctx.canvas ? ctx.canvas.width : 0;
   const height = viewport ? viewport.height : ctx.canvas ? ctx.canvas.height : 0;
   ctx.clearRect(0, 0, width, height);
-  ctx.fillStyle = '#f4f8fd';
+  ctx.fillStyle = dark ? '#11161f' : '#f4f3ee';
   ctx.fillRect(0, 0, width, height);
+
+  // 网格为校区覆盖范围之外的路线提供背景。
+  if (width > 0 && height > 0) {
+    ctx.save();
+    ctx.strokeStyle = dark ? 'rgba(148, 163, 184, 0.10)' : 'rgba(148, 144, 132, 0.14)';
+    ctx.lineWidth = 1;
+    const step = 32;
+    ctx.beginPath();
+    for (let gx = step; gx < width; gx += step) {
+      ctx.moveTo(gx + 0.5, 0);
+      ctx.lineTo(gx + 0.5, height);
+    }
+    for (let gy = step; gy < height; gy += step) {
+      ctx.moveTo(0, gy + 0.5);
+      ctx.lineTo(width, gy + 0.5);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
 
   if (!viewport) {
     ctx.save();
-    ctx.fillStyle = '#7c8a9c';
-    ctx.font = '13px sans-serif';
+    ctx.fillStyle = dark ? '#98989d' : '#6e6e73';
+    ctx.font = '13px -apple-system, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText('没有可用的轨迹坐标', width / 2, height / 2);
@@ -730,26 +964,49 @@ export function drawJourneyMap(
     };
   }
 
+  if (section !== 'campus') drawCityBasemap(ctx, viewport, dark);
+  if (section !== 'city') drawCampusBasemap(ctx, viewport, dark);
+
   let segmentsDrawn = 0;
   let dashedSegments = 0;
   for (const segment of model.segments) {
     if (!segment.hasGeometry || segment.points.length < 2) continue;
     const first = viewport.project(segment.points[0].longitude, segment.points[0].latitude);
+
+    const tracePath = () => {
+      ctx.beginPath();
+      ctx.moveTo(first[0], first[1]);
+      for (let index = 1; index < segment.points.length; index += 1) {
+        const point = segment.points[index];
+        const projected = viewport.project(point.longitude, point.latitude);
+        ctx.lineTo(projected[0], projected[1]);
+      }
+    };
+
+    // Soft Apple-style ambient route halo + crisp contrast casing
     ctx.save();
-    ctx.beginPath();
-    ctx.moveTo(first[0], first[1]);
-    for (let index = 1; index < segment.points.length; index += 1) {
-      const point = segment.points[index];
-      const projected = viewport.project(point.longitude, point.latitude);
-      ctx.lineTo(projected[0], projected[1]);
-    }
+    tracePath();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
     if (segment.dashed && typeof ctx.setLineDash === 'function') {
-      ctx.setLineDash([7, 5]);
+      ctx.setLineDash([7, 6]);
+    } else if (typeof ctx.setLineDash === 'function') {
+      ctx.setLineDash([]);
+    }
+    ctx.lineWidth = segment.lineWidth + 3.4;
+    ctx.strokeStyle = dark ? 'rgba(17, 20, 28, 0.88)' : 'rgba(255, 255, 255, 0.94)';
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.save();
+    tracePath();
+    if (segment.dashed && typeof ctx.setLineDash === 'function') {
+      ctx.setLineDash([7, 6]);
       dashedSegments += 1;
     } else if (typeof ctx.setLineDash === 'function') {
       ctx.setLineDash([]);
     }
-    ctx.lineWidth = segment.lineWidth;
+    ctx.lineWidth = segment.lineWidth + 0.6;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     ctx.strokeStyle = segment.color;
@@ -767,9 +1024,56 @@ export function drawJourneyMap(
     const groupKey = `${above ? 'a' : 'b'}:${Math.round(x / 20)}:${Math.round(y / 20)}`;
     const slot = labelSlots.get(groupKey) || 0;
     labelSlots.set(groupKey, slot + 1);
-    const result = drawCircleMarker(ctx, x, y, marker.color, marker.label, above, slot, viewport.width, viewport.height);
+    const result = drawCircleMarker(
+      ctx,
+      x,
+      y,
+      marker.color,
+      marker.label,
+      above,
+      slot,
+      viewport.width,
+      viewport.height,
+      dark,
+      viewport.rotationDeg
+    );
     if (result.filled) markersDrawn += 1;
     if (result.labeled) markersWithLabels += 1;
+  }
+
+  // Draw a crisp compass indicator in the top-right corner when rotated
+  if (Math.abs(viewport.rotationDeg % 360) > 0.5 && width > 64 && height > 64) {
+    const cx = width - 26;
+    const cy = 26;
+    const rad = (viewport.rotationDeg * PI) / 180;
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, 16, 0, Math.PI * 2);
+    ctx.fillStyle = dark ? 'rgba(28, 32, 42, 0.88)' : 'rgba(255, 255, 255, 0.92)';
+    ctx.fill();
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = dark ? 'rgba(255, 255, 255, 0.20)' : 'rgba(15, 23, 42, 0.12)';
+    ctx.stroke();
+
+    ctx.translate(cx, cy);
+    ctx.rotate(rad);
+    // North red needle
+    ctx.beginPath();
+    ctx.moveTo(0, -10);
+    ctx.lineTo(4, 1);
+    ctx.lineTo(-4, 1);
+    ctx.closePath();
+    ctx.fillStyle = '#ff3b30';
+    ctx.fill();
+    // South neutral needle
+    ctx.beginPath();
+    ctx.moveTo(0, 10);
+    ctx.lineTo(4, -1);
+    ctx.lineTo(-4, -1);
+    ctx.closePath();
+    ctx.fillStyle = dark ? '#8e8e93' : '#c7c7cc';
+    ctx.fill();
+    ctx.restore();
   }
 
   return {

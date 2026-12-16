@@ -31,16 +31,21 @@ import cn.swjtu.zhixing.transit.TransitSegment;
 import cn.swjtu.zhixing.transit.TransitStatus;
 import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -231,6 +236,73 @@ class JourneyServiceTests {
     }
 
     @Test
+    void ordinaryJourneyStartsAnotherGateWhileTheFirstProviderCallIsWaiting() {
+        givenConnectors(connector("gate_east", "东门", 800.0, 600, EXIT_POINT),
+                connector("gate_west", "西门", 900.0, 700, "osm_node_west_exit"));
+        CountDownLatch gatesStarted = new CountDownLatch(2);
+        when(transitProvider.search(any(TransitPoint.class), any(TransitPoint.class),
+                any(OffsetDateTime.class), any(TransitPreference.class))).thenAnswer(invocation -> {
+                    gatesStarted.countDown();
+                    OffsetDateTime requested = invocation.getArgument(2);
+                    if (!gatesStarted.await(2, TimeUnit.SECONDS)) {
+                        return new TransitSearchResult("AMAP", QUERIED_AT, requested, requested, 0,
+                                TransitStatus.NO_ROUTE, List.of(), TransitErrorCode.NETWORK_TIMEOUT, "上游超时");
+                    }
+                    return new TransitSearchResult("AMAP", QUERIED_AT, requested, requested, 0,
+                            TransitStatus.OK, List.of(plan(1500, 250, 1, new BigDecimal("5.00"))));
+                });
+
+        JourneyResponse response = service.plan(request(DEPARTURE));
+
+        assertThat(gateIds(response.plans())).containsExactly("gate_east", "gate_west");
+        assertThat(response.warnings()).isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void ordinaryJourneyCancelsUnfinishedGateAtDeadline(boolean hasCompletedPlan) throws InterruptedException {
+        service = new JourneyService(placeService, connectorService, transitProvider,
+                Clock.fixed(QUERIED_AT.toInstant(), ZoneOffset.UTC), Duration.ofSeconds(1));
+        givenConnectors(connector("gate_east", "东门", 800.0, 600, EXIT_POINT),
+                connector("gate_west", "西门", 900.0, 700, "osm_node_west_exit"));
+        CountDownLatch releaseSlowGate = new CountDownLatch(1);
+        CountDownLatch slowGateInterrupted = new CountDownLatch(1);
+        when(transitProvider.search(any(TransitPoint.class), any(TransitPoint.class),
+                any(OffsetDateTime.class), any(TransitPreference.class))).thenAnswer(invocation -> {
+                    TransitPoint from = invocation.getArgument(0);
+                    OffsetDateTime requested = invocation.getArgument(2);
+                    if (EXIT_POINT.equals(from.pointId())) {
+                        try {
+                            releaseSlowGate.await(5, TimeUnit.SECONDS);
+                        } catch (InterruptedException ex) {
+                            slowGateInterrupted.countDown();
+                            Thread.currentThread().interrupt();
+                            throw ex;
+                        }
+                    } else if (hasCompletedPlan) {
+                        return new TransitSearchResult("AMAP", QUERIED_AT, requested, requested, 0,
+                                TransitStatus.OK, List.of(plan(1500, 250, 1, new BigDecimal("5.00"))));
+                    }
+                    return new TransitSearchResult("AMAP", QUERIED_AT, requested, requested, 0,
+                            TransitStatus.NO_ROUTE, List.of());
+                });
+
+        try {
+            if (hasCompletedPlan) {
+                JourneyResponse response = service.plan(request(DEPARTURE));
+                assertThat(response.status()).isEqualTo(JourneyStatus.SUCCEEDED);
+                assertThat(gateIds(response.plans())).containsExactly("gate_west");
+                assertThat(response.warnings()).singleElement().asString().contains("gate_east", "NETWORK_TIMEOUT");
+            } else {
+                expectError(DEPARTURE, HttpStatus.GATEWAY_TIMEOUT, "PROVIDER_TIMEOUT", true);
+            }
+            assertThat(slowGateInterrupted.await(2, TimeUnit.SECONDS)).isTrue();
+        } finally {
+            releaseSlowGate.countDown();
+        }
+    }
+
+    @Test
     void providerNoRouteReturnsEmptyNoRouteResponse() {
         givenConnectors(connector("gate_east", "东门", 800.0, 600, EXIT_POINT));
         givenProviderAnswer(requested -> new TransitSearchResult("AMAP", QUERIED_AT, requested,
@@ -253,6 +325,38 @@ class JourneyServiceTests {
 
         assertThat(first).matches("plan_[0-9a-f]{16}");
         assertThat(second).isEqualTo(first);
+    }
+
+    @Test
+    void metroPreferenceBeatsDirectBusAndZeroTransferDetour() {
+        givenConnectors(connector("gate_west", "西门", 800.0, 600, EXIT_POINT));
+        TransitPlan detour = planVia("2", "龙泉驿", "犀浦", "天府广场", 3488, 1560, 0);
+        TransitPlan fast = planVia("6", "兰家沟", "交大兴业北街", "人民北路", 2904, 749, 1);
+        TransitPlan bus = busToMetroStation();
+        givenProviderAnswer(requested -> new TransitSearchResult("AMAP", QUERIED_AT, requested,
+                requested, 0, TransitStatus.OK, List.of(bus, detour, fast)));
+
+        for (String pref : List.of("METRO_FIRST", "METRO_ONLY")) {
+            var plans = service.plan(requestWithPreference(pref)).plans();
+            assertThat(plans).extracting(JourneyPlan::totalDurationSeconds).containsExactly(3504, 4088);
+        }
+        assertThat(service.plan(requestWithPreference("FEWER_TRANSFERS")).plans().getFirst().transferCount())
+                .isZero();
+    }
+
+    @Test
+    void onlyMetroNeverFallsBackToBusEvenWhenLineNameContainsMetro() {
+        givenConnectors(connector("gate_west", "西门", 800.0, 600, EXIT_POINT));
+        givenProviderSuccess(busToMetroStation());
+        assertThat(service.plan(requestWithPreference("METRO_FIRST")).plans()).hasSize(1);
+        assertThat(service.plan(requestWithPreference("METRO_ONLY")).status()).isEqualTo(JourneyStatus.NO_ROUTE);
+    }
+
+    private static TransitPlan busToMetroStation() {
+        var bus = new TransitLine("地铁接驳公交", "bus", "普通公交线路", null,
+                "西门", "犀浦", 500, 3, null, "AMAP");
+        var segment = new TransitSegment("METRO", 500, null, "西门", "犀浦", List.of(bus), null, "AMAP");
+        return new TransitPlan(500, 100, 0, BigDecimal.ONE, List.of(segment), "AMAP");
     }
 
     @Test

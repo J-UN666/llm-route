@@ -14,7 +14,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 /** 模型凭证缺失时返回可识别错误码，不需要发起任何外部请求。 */
 @SpringBootTest(properties = {
-        "DB_URL=jdbc:mysql://127.0.0.1:1/llmroute",
+        "spring.datasource.url=",
         "assistant.llm.base-url=",
         "assistant.llm.api-key=",
         "assistant.llm.model="

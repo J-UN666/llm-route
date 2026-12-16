@@ -1,18 +1,32 @@
 <template>
-  <view class="chat">
+  <view class="chat" :class="{ 'theme-dark': isDark }">
     <view class="toolbar">
-      <navigator open-type="navigateBack" class="plain-button">普通表单</navigator>
-      <button v-if="session || pending" class="plain-button" @tap="newConversation">新会话</button>
+      <navigator open-type="navigateBack" class="glass-btn toolbar-pill" hover-class="glass-btn-pressed">
+        ‹ 直接选择
+      </navigator>
+      <view class="toolbar-right">
+        <ThemeToggle />
+        <button v-if="session || pending" class="glass-btn toolbar-pill" @tap="newConversation">新会话</button>
+      </view>
     </view>
 
-    <view v-if="DEMO_MODE || visibleJourney?.provider === 'DEMO'" class="notice">
+    <OfflineExampleNotice v-if="offlineNotice" :reason="offlineNotice" :dark="isDark" @open="requestOfflineExample" />
+    <view v-if="visibleJourney?.provider === 'DEMO'" class="notice notice-demo">
       <text>离线示例路线</text>
     </view>
 
     <view v-if="!messages.length && !pending && !restoring" class="welcome">
-      <text>想查路线，还是找地方会合？</text>
-      <text class="muted">双人会合时，请说出两人的起点和想去的地点类别。</text>
-      <button class="outline" @tap="sample">从图书馆去天府广场，少走路</button>
+      <view class="welcome-banner">
+        <image class="welcome-orb" src="/static/assistant-orb.png" mode="aspectFit" />
+        <view class="welcome-copy">
+          <text class="welcome-title">自然语言问路</text>
+          <text class="welcome-sub">直接说出起点、终点和偏好，或发起双人会合选址。</text>
+        </view>
+      </view>
+      <view class="welcome-body">
+        <button class="glass-chip" @tap="sample('从图书馆去天府广场，少走路')">试试问：从图书馆去天府广场，少走路</button>
+        <button class="glass-chip" @tap="sample('我从图书馆出发，朋友从春熙路出发，找个咖啡馆会合')">试试问：双人会合找咖啡馆</button>
+      </view>
     </view>
 
     <view v-for="message in messages" :key="message.sequence" class="message"
@@ -21,20 +35,20 @@
       <text class="message-text">{{ message.content }}</text>
       <view v-if="message.status === 'SUCCEEDED' && message.journeyRequestId &&
         message.journeyRequestId !== latest?.journeyRequestId" class="history">
-        <text>{{ formatBeijingDateTime(message.createdAt) }} 的历史路线</text>
-        <button class="plain-button" :disabled="loading || !session"
+        <text class="history-label">{{ formatBeijingDateTime(message.createdAt) }} 的历史路线</text>
+        <button class="plain-button history-btn" :disabled="loading || !session"
           @tap="openHistory(message.journeyRequestId)">查看</button>
       </view>
     </view>
 
     <view v-if="pending" id="chat-pending" class="message user">
       <text class="message-text">{{ pending.displayText }}</text>
-      <text class="muted">{{ loading ? '正在查询…' : '上次提交未确认' }}</text>
-      <button v-if="!loading && !restoring" class="outline" @tap="retry">重试提交</button>
+      <text class="pending-hint">{{ loading ? '正在查询…' : '上次提交未确认' }}</text>
+      <button v-if="!loading && !restoring" class="outline pending-retry" @tap="retry">重试提交</button>
     </view>
-    <text v-if="restoring" class="muted">正在恢复会话…</text>
-    <view v-if="notice" class="notice">
-      <text>{{ notice.message }}</text>
+    <text v-if="restoring" class="muted restoring-hint">正在恢复会话…</text>
+    <view v-if="notice" class="notice notice-alert">
+      <text class="notice-msg">{{ notice.message }}</text>
       <text v-if="notice.requestId" class="muted">问题编号 {{ notice.requestId }}</text>
       <button v-if="notice.retryable && !pending" class="outline" :disabled="loading || restoring" @tap="retry">重试</button>
     </view>
@@ -42,52 +56,79 @@
     <view v-if="hasChoices && !pending && !loading && !closed" class="choices">
       <view v-for="item in clarifications" :key="item.field">
         <template v-if="item.confirmationId">
-          <text class="muted">{{ choiceLabel(item.field) }}</text>
+          <text class="choice-title">{{ choiceLabel(item.field) }}</text>
           <button v-for="candidate in item.candidates" :key="candidate.id" class="candidate"
             :disabled="!candidate.routingReady" @tap="confirmCandidate(item, candidate)">
             {{ candidate.name }}{{ candidate.address ? ' · ' + candidate.address : candidate.category ? ' · ' + categoryLabel(candidate.category) : '' }}
             <text v-if="!candidate.routingReady" class="muted">
-              {{ candidate.unavailableReason || '暂无法算路' }}
+              暂未开放路线
             </text>
           </button>
         </template>
       </view>
     </view>
 
-    <view v-if="!loading && !pending && !notice && latest?.status === 'JOURNEY_FAILED'" class="notice">
+    <view v-if="!loading && !pending && !notice && latest?.status === 'JOURNEY_FAILED'" class="notice notice-alert">
       <text v-if="latest.error?.requestId" class="muted">行程编号 {{ latest.error.requestId }}</text>
       <button v-if="latest.error?.retryable && !closed" class="outline" @tap="sendMessage('按当前条件重新查询')">
         重新查路线
       </button>
     </view>
 
-    <view v-if="showJourney && visibleJourney" id="chat-route" class="route">
+    <view v-if="showJourney && meeting && (meeting.restaurants.length || meeting.warnings.length)" id="chat-route" class="route">
       <view class="route-head">
-        <text>{{ historyJourney ? '历史路线' : pending ? '会话最新路线' : '本次路线' }}</text>
+        <text class="route-title">会合方案</text>
+      </view>
+      <text v-for="warning in meeting.warnings" :key="warning" class="route-warn">⚠ {{ warning }}</text>
+      <button v-for="(option, index) in meeting.restaurants" :key="option.restaurant.id"
+        class="candidate" :class="{ 'meeting-selected': meetingIndex === index }"
+        :aria-pressed="meetingIndex === index" @tap="meetingIndex = index">
+        {{ option.restaurant.name }}{{ option.restaurant.address ? ' · ' + option.restaurant.address : '' }}
+        <text class="muted">
+          校园出发 {{ formatDurationMinutes(option.campusPlan.totalDurationSeconds) }} ·
+          城市出发 {{ formatDurationMinutes(option.cityPlan.totalDurationSeconds) }} ·
+          相差 {{ option.durationDifferenceSeconds }} 秒
+        </text>
+      </button>
+      <template v-if="meetingPlan">
+        <view class="meeting-sides">
+          <button class="candidate" :class="{ 'meeting-selected': meetingSide === 'campus' }"
+            :aria-pressed="meetingSide === 'campus'" @tap="meetingSide = 'campus'">校园出发</button>
+          <button class="candidate" :class="{ 'meeting-selected': meetingSide === 'city' }"
+            :aria-pressed="meetingSide === 'city'" @tap="meetingSide = 'city'">城市出发</button>
+        </view>
+        <JourneyDetail :plan="meetingPlan" :dark="isDark" />
+        <JourneyMap :plan="meetingPlan" :dark="isDark" />
+      </template>
+    </view>
+    <view v-else-if="showJourney && visibleJourney" id="chat-route" class="route">
+      <view class="route-head">
+        <text class="route-title">{{ historyJourney ? '历史路线' : pending ? '会话最新路线' : '本次路线' }}</text>
         <text class="muted">{{ formatBeijingDateTime(visibleJourney.queriedAt) }}</text>
-        <button v-if="historyJourney" class="plain-button" @tap="returnToLatest">返回本次路线</button>
+        <button v-if="historyJourney" class="plain-button history-btn" @tap="returnToLatest">返回本次路线</button>
       </view>
       <template v-if="visibleJourney.status === 'SUCCEEDED'">
-        <text v-for="warning in visibleJourney.warnings || []" :key="warning" class="muted">{{ warning }}</text>
+        <text v-for="warning in visibleJourney.warnings || []" :key="warning" class="route-warn">⚠ {{ warning }}</text>
         <JourneyCard v-for="(plan, index) in visibleJourney.plans" :key="plan.planId"
-          :plan="plan" :index="index" :selected="plan.planId === selectedPlanId"
+          :plan="plan" :index="index" :selected="plan.planId === selectedPlanId" :dark="isDark"
           @select="selectPlan" />
         <template v-if="selectedPlan">
-          <JourneyDetail :plan="selectedPlan" />
-          <JourneyMap :plan="selectedPlan" />
+          <JourneyDetail :demo="visibleJourney?.provider === 'DEMO'" :plan="selectedPlan" :dark="isDark" />
+          <JourneyMap :plan="selectedPlan" :dark="isDark" />
         </template>
       </template>
       <text v-else class="muted">当前条件下没有可用方案。</text>
     </view>
 
     <view class="composer">
-      <textarea v-model="draft" auto-height :maxlength="500" :disabled="closed"
+      <textarea aria-label="输入问路或双人会合需求" v-model="draft" auto-height :maxlength="500" :disabled="closed"
         placeholder="输入问路或双人会合需求" />
       <button class="send" :disabled="!draft.trim() || loading || restoring || closed" @tap="sendMessage(draft)">
         发送
       </button>
     </view>
     <view id="chat-end"></view>
+
   </view>
 </template>
 
@@ -97,12 +138,17 @@ import { onShow, onUnload } from '@dcloudio/uni-app';
 import JourneyCard from '@/components/JourneyCard.vue';
 import JourneyDetail from '@/components/JourneyDetail.vue';
 import JourneyMap from '@/components/JourneyMap.vue';
+import OfflineExampleNotice from '@/components/OfflineExampleNotice.vue';
+import ThemeToggle from '@/components/ThemeToggle.vue';
+import { requestOfflineExample, useOfflineExampleNotice } from '@/services/offline-example';
 import {
-  ApiRequestError, DEMO_MODE, createAssistantSession, closeAssistantSession, formatBeijingDateTime,
+  ApiRequestError, createAssistantSession, closeAssistantSession, formatBeijingDateTime,
   getAssistantJourney, getAssistantSession, LatestRequestTracker, sendAssistantTurn
 } from '@/services/api';
 import { defaultSelectedPlanId, resolveSelectedPlan, selectExistingPlanId } from '@/services/journey-selection';
+import { formatDurationMinutes } from '@/services/journey-format';
 import { categoryLabel } from '@/services/place-format';
+import { isDark, syncNavBar } from '@/services/theme';
 import type {
   AssistantCandidate, AssistantInput, AssistantMessage, AssistantReply,
   AssistantSession, AssistantSubmission, Clarification
@@ -110,6 +156,7 @@ import type {
 import type { JourneyResponse } from '@/types/journey';
 
 const STORAGE_KEY = 'zhixing.assistant.session.v1';
+const offlineNotice = useOfflineExampleNotice(true);
 interface StoredSession {
   session: AssistantSession | null;
   pending: AssistantSubmission | null;
@@ -133,10 +180,16 @@ const closed = ref(false);
 const notice = ref<Notice | null>(null);
 const historyJourney = ref<JourneyResponse | null>(null);
 const selectedPlanId = ref<string | null>(null);
+const meetingIndex = ref(0);
+const meetingSide = ref<'campus' | 'city'>('campus');
 const hasChoices = computed(() => clarifications.value.some((item) => item.confirmationId));
 const visibleJourney = computed(() => historyJourney.value ?? latest.value?.journey ?? null);
+const meeting = computed(() => historyJourney.value ? null : latest.value?.meeting);
+const meetingPlan = computed(() => {
+  const option = meeting.value?.restaurants[meetingIndex.value];
+  return meetingSide.value === 'campus' ? option?.campusPlan : option?.cityPlan;
+});
 const showJourney = computed(() => {
-  // A newer server snapshot can be displayed while the original submission is still replayable.
   if (pending.value) return (latest.value?.stateVersion ?? -1) > pending.value.stateVersion;
   return !loading.value && (!!historyJourney.value || !notice.value);
 });
@@ -151,7 +204,7 @@ function save(): void {
 function scrollToEnd(): void {
   void nextTick(() => {
     const selector = pending.value && !loading.value ? '#chat-pending'
-      : visibleJourney.value && showJourney.value ? '#chat-route'
+      : (visibleJourney.value || meeting.value?.restaurants.length) && showJourney.value ? '#chat-route'
       : messages.value.length && !pending.value && !notice.value ? '#chat-latest' : '#chat-end';
     uni.pageScrollTo({ selector, duration: 150, offsetTop: selector === '#chat-end' ? 0 : -42 });
   });
@@ -187,6 +240,8 @@ function setLatest(reply: AssistantReply | null, items: Clarification[]): void {
   clarifications.value = items;
   historyJourney.value = null;
   selectedPlanId.value = defaultSelectedPlanId(reply?.journey?.plans ?? []);
+  meetingIndex.value = 0;
+  meetingSide.value = 'campus';
 }
 
 async function restore(): Promise<void> {
@@ -215,15 +270,14 @@ async function restore(): Promise<void> {
 }
 
 function requestId(): string {
-  // Client retry identifier only. The owner credential is generated on the server.
   return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (character) => {
     const digit = Math.floor(Math.random() * 16);
     return (character === 'x' ? digit : (digit & 3) | 8).toString(16);
   });
 }
 
-function sample(): void {
-  draft.value = '从图书馆去天府广场，少走路';
+function sample(text = '从图书馆去天府广场，少走路'): void {
+  draft.value = text;
 }
 
 function choiceLabel(field: Clarification['field']): string {
@@ -381,69 +435,407 @@ function selectPlan(planId: string): void {
   if (id) selectedPlanId.value = id;
 }
 
-onShow(() => { void restore(); });
+onShow(() => {
+  syncNavBar();
+  void restore();
+});
 onUnload(() => requests.invalidate());
 </script>
 
 <style scoped>
 .chat {
   min-height: 100vh;
-  padding: 18rpx 24rpx 30rpx;
+  padding: 16rpx 24rpx calc(36rpx + env(safe-area-inset-bottom));
   box-sizing: border-box;
-  background: #f5f7fa;
-  color: #132b43;
+  background: linear-gradient(180deg, #f5f5f7 0%, #f2f2f7 100%);
+  color: #1d1d1f;
 }
-.toolbar, .composer, .route-head, .history { display: flex; align-items: center; gap: 14rpx; }
+
+.toolbar, .toolbar-right, .composer, .route-head, .history {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+}
+
 .toolbar {
   position: sticky;
   top: 0;
   z-index: 3;
   justify-content: space-between;
-  margin-bottom: 20rpx;
-  padding: 6rpx 0;
-  background: #f5f7fa;
-}
-.plain-button, .outline, .candidate, .send {
-  margin: 0;
-  padding: 8rpx 20rpx;
-  font-size: 26rpx;
-  line-height: 1.5;
-  border-radius: 12rpx;
-}
-.plain-button { background: transparent; color: #225a84; }
-.plain-button::after, .send::after { border: none; }
-.welcome, .message, .notice, .route, .choices {
   margin-bottom: 18rpx;
+  padding: 10rpx 0;
+  background: rgba(242, 242, 247, 0.90);
+}
+
+.meeting-sides {
+  display: flex;
+  gap: 12rpx;
+}
+
+.meeting-sides .candidate {
+  flex: 1;
+  width: auto;
+  text-align: center;
+}
+
+.chat .candidate.meeting-selected {
+  border-color: #007aff;
+}
+
+.plain-button, .glass-btn, .glass-chip, .outline, .candidate, .send {
+  margin: 0;
+  padding: 10rpx 22rpx;
+  font-size: 24rpx;
+  line-height: 1.45;
+  border-radius: 999rpx;
+}
+
+.plain-button::after, .glass-btn::after, .glass-chip::after, .outline::after, .candidate::after, .send::after {
+  border: none;
+}
+
+.plain-button {
+  background: transparent;
+  color: #007aff;
+  font-weight: 600;
+}
+
+/* 液态玻璃胶囊按钮 */
+.toolbar-pill {
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.90) 0%, rgba(240, 245, 252, 0.70) 100%);
+  border: 1rpx solid rgba(255, 255, 255, 0.94);
+  border-radius: 999rpx;
+  padding: 10rpx 22rpx;
+  color: #1d1d1f;
+  font-weight: 600;
+  box-shadow: inset 0 1.5rpx 0 rgba(255, 255, 255, 1), 0 6rpx 18rpx rgba(15, 23, 42, 0.08);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  transition: transform 0.14s ease, opacity 0.14s ease;
+}
+
+.glass-btn-pressed {
+  transform: scale(0.96);
+  opacity: 0.88;
+}
+
+.welcome {
+  margin-bottom: 20rpx;
+  padding: 26rpx;
+  border-radius: 32rpx;
+  background: rgba(255, 255, 255, 0.94);
+  border: 1rpx solid rgba(15, 23, 42, 0.06);
+  box-shadow: 0 12rpx 32rpx rgba(15, 23, 42, 0.06);
+}
+
+.welcome-banner {
+  display: flex;
+  align-items: center;
+  gap: 18rpx;
+}
+
+.welcome-orb {
+  width: 78rpx;
+  height: 78rpx;
+  border-radius: 24rpx;
+  flex-shrink: 0;
+  box-shadow: 0 8rpx 20rpx rgba(0, 122, 255, 0.24);
+}
+
+.welcome-copy {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6rpx;
+}
+
+.welcome-title {
+  font-size: 30rpx;
+  font-weight: 700;
+  color: #1d1d1f;
+}
+
+.welcome-sub {
+  font-size: 22rpx;
+  color: #6e6e73;
+  line-height: 1.5;
+}
+
+.welcome-body {
+  margin-top: 20rpx;
+  display: flex;
+  flex-direction: column;
+  gap: 12rpx;
+}
+
+.glass-chip {
+  width: 100%;
+  text-align: left;
+  border-radius: 999rpx;
+  padding: 15rpx 24rpx;
+  background: linear-gradient(145deg, rgba(246, 244, 255, 0.92) 0%, rgba(232, 241, 255, 0.78) 100%);
+  border: 1rpx solid rgba(99, 102, 241, 0.24);
+  color: #3730a3;
+  font-size: 24rpx;
+  font-weight: 600;
+  box-shadow: inset 0 1.5rpx 0 rgba(255, 255, 255, 0.96), 0 6rpx 18rpx rgba(79, 70, 229, 0.10);
+  backdrop-filter: blur(18px) saturate(180%);
+  -webkit-backdrop-filter: blur(18px) saturate(180%);
+}
+
+.notice {
+  margin-bottom: 16rpx;
+  padding: 16rpx 22rpx;
+  border-radius: 20rpx;
+  font-size: 23rpx;
+  display: flex;
+  flex-direction: column;
+  gap: 10rpx;
+}
+
+.notice-demo {
+  background: rgba(255, 159, 10, 0.14);
+  border: 1rpx solid rgba(255, 159, 10, 0.28);
+  color: #995500;
+  font-weight: 600;
+}
+
+.notice-alert {
+  background: rgba(255, 59, 48, 0.10);
+  border: 1rpx solid rgba(255, 59, 48, 0.25);
+  color: #d70015;
+}
+
+/* iMessage 风格气泡 */
+.message {
+  max-width: 86%;
+  margin-bottom: 16rpx;
+  padding: 20rpx 24rpx;
+  border-radius: 28rpx;
+  border-bottom-left-radius: 8rpx;
+  background: rgba(255, 255, 255, 0.96);
+  border: 1rpx solid rgba(15, 23, 42, 0.06);
+  box-shadow: 0 6rpx 18rpx rgba(15, 23, 42, 0.05);
+}
+
+.message.user {
+  margin-left: auto;
+  border-bottom-left-radius: 28rpx;
+  border-bottom-right-radius: 8rpx;
+  background: linear-gradient(180deg, #1086ff 0%, #0071e3 100%);
+  border-color: transparent;
+  color: #ffffff;
+  box-shadow: 0 8rpx 20rpx rgba(0, 122, 255, 0.30);
+}
+
+.message-text {
+  font-size: 27rpx;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.pending-hint {
+  display: block;
+  margin-top: 8rpx;
+  font-size: 21rpx;
+  opacity: 0.85;
+}
+
+.history {
+  margin-top: 12rpx;
+  padding-top: 10rpx;
+  border-top: 1rpx solid rgba(60, 60, 67, 0.10);
+  justify-content: space-between;
+}
+
+.history-label,
+.muted {
+  font-size: 21rpx;
+  color: #8e8e93;
+}
+
+.history-btn {
+  padding: 4rpx 16rpx;
+  border-radius: 999rpx;
+  background: rgba(0, 122, 255, 0.12);
+}
+
+.choices {
+  margin: 16rpx 0;
   padding: 20rpx;
-  border-radius: 16rpx;
-  background: #fff;
+  border-radius: 24rpx;
+  background: rgba(255, 255, 255, 0.94);
+  border: 1rpx solid rgba(15, 23, 42, 0.06);
+  display: flex;
+  flex-direction: column;
+  gap: 12rpx;
 }
-.welcome .outline { margin-top: 18rpx; }
-.message { width: fit-content; max-width: 92%; box-sizing: border-box; }
-.message.user { margin-left: auto; background: #dceefb; }
-.message-text { display: block; white-space: pre-wrap; overflow-wrap: break-word; }
-.muted { display: block; font-size: 24rpx; color: #5b6d80; }
-.outline, .candidate { background: #eef5fb; color: #153e5c; text-align: left; }
-.candidate { width: 100%; margin-top: 10rpx; }
-.notice .outline, #chat-pending .outline { margin-top: 12rpx; }
-.route-head { justify-content: space-between; flex-wrap: wrap; }
+
+.choice-title {
+  display: block;
+  margin-bottom: 10rpx;
+  font-size: 24rpx;
+  font-weight: 700;
+  color: #515154;
+}
+
+.candidate {
+  width: 100%;
+  text-align: left;
+  margin-bottom: 10rpx;
+  padding: 16rpx 22rpx;
+  border-radius: 22rpx;
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.92) 0%, rgba(242, 245, 250, 0.80) 100%);
+  border: 1rpx solid rgba(15, 23, 42, 0.08);
+  color: #1d1d1f;
+  font-weight: 600;
+  box-shadow: inset 0 1.5rpx 0 rgba(255, 255, 255, 0.96), 0 4rpx 14rpx rgba(15, 23, 42, 0.06);
+}
+
+.outline {
+  background: linear-gradient(145deg, rgba(240, 247, 255, 0.94) 0%, rgba(226, 239, 255, 0.80) 100%);
+  border: 1rpx solid rgba(0, 122, 255, 0.24);
+  color: #007aff;
+  font-weight: 600;
+  box-shadow: inset 0 1.5rpx 0 rgba(255, 255, 255, 0.94), 0 4rpx 14rpx rgba(0, 122, 255, 0.10);
+}
+
+.route {
+  margin-top: 18rpx;
+}
+
+.route-head {
+  justify-content: space-between;
+  margin-bottom: 10rpx;
+}
+
+.route-title {
+  font-size: 29rpx;
+  font-weight: 700;
+  color: #1d1d1f;
+}
+
+.route-warn {
+  display: block;
+  margin-bottom: 10rpx;
+  padding: 12rpx 16rpx;
+  border-radius: 14rpx;
+  background: rgba(255, 159, 10, 0.14);
+  color: #995500;
+  font-size: 22rpx;
+}
+
 .composer {
-  position: sticky;
-  bottom: 0;
-  z-index: 2;
-  padding: 16rpx 0 calc(12rpx + env(safe-area-inset-bottom));
-  background: #f5f7fa;
+  margin-top: 22rpx;
+  padding: 14rpx 16rpx;
+  border-radius: 28rpx;
+  background: rgba(255, 255, 255, 0.96);
+  border: 1rpx solid rgba(15, 23, 42, 0.08);
+  box-shadow: 0 10rpx 28rpx rgba(15, 23, 42, 0.08);
+  align-items: flex-end;
 }
+
 .composer textarea {
   flex: 1;
-  min-height: 44rpx;
-  max-height: 160rpx;
-  padding: 14rpx;
-  box-sizing: border-box;
-  border: 1px solid #d5e0eb;
-  border-radius: 12rpx;
-  background: #fff;
-  font-size: 28rpx;
+  min-height: 58rpx;
+  padding: 8rpx 10rpx;
+  font-size: 27rpx;
+  color: #1d1d1f;
 }
-.send { background: #133e65; color: #fff; }
+
+.send {
+  flex-shrink: 0;
+  border-radius: 999rpx;
+  padding: 14rpx 30rpx;
+  border: 1rpx solid rgba(255, 255, 255, 0.36);
+  background: linear-gradient(160deg, rgba(46, 154, 255, 0.96) 0%, rgba(0, 114, 232, 0.96) 100%);
+  color: #ffffff;
+  font-weight: 700;
+  box-shadow: inset 0 1.5rpx 0 rgba(255, 255, 255, 0.48), 0 8rpx 20rpx rgba(0, 122, 255, 0.34);
+}
+
+.send[disabled] {
+  background: rgba(0, 122, 255, 0.36) !important;
+  color: rgba(255, 255, 255, 0.72) !important;
+  box-shadow: none;
+}
+
+/* ---------- Dark Mode ---------- */
+.chat.theme-dark {
+  background: linear-gradient(180deg, #0b0f17 0%, #10141e 100%);
+  color: #f5f5f7;
+}
+
+.chat.theme-dark .toolbar {
+  background: rgba(11, 15, 23, 0.90);
+}
+
+.chat.theme-dark .candidate.meeting-selected {
+  border-color: #60a5fa;
+}
+
+.chat.theme-dark .toolbar-pill {
+  color: #f5f5f7;
+  background: linear-gradient(145deg, rgba(66, 74, 94, 0.70) 0%, rgba(30, 35, 48, 0.80) 100%);
+  border-color: rgba(255, 255, 255, 0.20);
+  box-shadow: inset 0 1.5rpx 0 rgba(255, 255, 255, 0.28), 0 8rpx 22rpx rgba(0, 0, 0, 0.42);
+}
+
+.chat.theme-dark .welcome,
+.chat.theme-dark .choices,
+.chat.theme-dark .composer {
+  background: #1a1d26;
+  border-color: rgba(255, 255, 255, 0.10);
+  box-shadow: 0 12rpx 32rpx rgba(0, 0, 0, 0.42);
+}
+
+.chat.theme-dark .welcome-title,
+.chat.theme-dark .route-title,
+.chat.theme-dark .composer textarea,
+.chat.theme-dark .candidate {
+  color: #f5f5f7;
+}
+
+.chat.theme-dark .welcome-sub,
+.chat.theme-dark .choice-title {
+  color: #98989d;
+}
+
+.chat.theme-dark .glass-chip {
+  background: linear-gradient(145deg, rgba(84, 72, 174, 0.38) 0%, rgba(34, 44, 78, 0.62) 100%);
+  border-color: rgba(167, 139, 250, 0.36);
+  color: #ddd6fe;
+  box-shadow: inset 0 1.5rpx 0 rgba(220, 210, 255, 0.22), 0 8rpx 20rpx rgba(0, 0, 0, 0.36);
+}
+
+.chat.theme-dark .outline,
+.chat.theme-dark .history-btn {
+  background: linear-gradient(145deg, rgba(16, 132, 255, 0.28) 0%, rgba(16, 98, 210, 0.22) 100%);
+  border-color: rgba(64, 156, 255, 0.36);
+  color: #64b5ff;
+  box-shadow: inset 0 1rpx 0 rgba(255, 255, 255, 0.18);
+}
+
+.chat.theme-dark .message {
+  background: #232732;
+  border-color: rgba(255, 255, 255, 0.08);
+  color: #f5f5f7;
+}
+
+.chat.theme-dark .message.user {
+  background: linear-gradient(180deg, #1086ff 0%, #0071e3 100%);
+  color: #ffffff;
+}
+
+.chat.theme-dark .candidate {
+  background: linear-gradient(145deg, rgba(56, 63, 80, 0.72) 0%, rgba(32, 37, 48, 0.84) 100%);
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 1rpx 0 rgba(255, 255, 255, 0.18);
+}
+
+.chat.theme-dark .notice-demo,
+.chat.theme-dark .route-warn {
+  color: #ffd60a;
+}
 </style>

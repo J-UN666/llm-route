@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import cn.swjtu.zhixing.TestDataRoot;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -22,7 +23,7 @@ import org.springframework.test.web.servlet.MockMvc;
  *
  * <p>夹具模拟驳回方“临时把 pedestrianAccess 改为 PROHIBITED”的复现步骤，不写入应用数据。</p>
  */
-@SpringBootTest(properties = "DB_URL=jdbc:mysql://127.0.0.1:1/llmroute")
+@SpringBootTest(properties = "spring.datasource.url=")
 @AutoConfigureMockMvc
 @TestPropertySource(
         properties = "campus.application-connectors=classpath:data/campus-connectors-prohibited-access-only.json")

@@ -1,4 +1,4 @@
-import type { JourneyErrorBody, JourneyPreference, JourneyResponse, PlaceScope } from '@/types/journey';
+import type { JourneyErrorBody, JourneyPlan, JourneyPreference, JourneyResponse, PlaceScope } from '@/types/journey';
 
 export type AssistantStatus = 'SUCCEEDED' | 'NO_ROUTE' | 'NEEDS_CLARIFICATION' | 'JOURNEY_FAILED';
 
@@ -6,7 +6,7 @@ export interface Conditions {
   originId: string | null;
   destinationId: string | null;
   departureTime: string | null;
-  preference: JourneyPreference;
+  preference: JourneyPreference | 'METRO_FIRST' | 'METRO_ONLY';
 }
 
 export interface AssistantCandidate {
@@ -34,6 +34,13 @@ export interface Confirmation {
   placeId: string;
 }
 
+export interface MeetingRecommendation {
+  restaurant: { id: string; name: string; address: string | null };
+  campusPlan: JourneyPlan;
+  cityPlan: JourneyPlan;
+  durationDifferenceSeconds: number;
+}
+
 export interface AssistantReply {
   schemaVersion: number;
   requestId: string;
@@ -44,6 +51,7 @@ export interface AssistantReply {
   conditions: Conditions;
   clarifications: Clarification[];
   journey: JourneyResponse | null;
+  meeting?: { restaurants: MeetingRecommendation[]; warnings: string[] };
   journeyRequestId: string | null;
   error: JourneyErrorBody | null;
 }

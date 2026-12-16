@@ -25,7 +25,7 @@ import org.springframework.test.web.servlet.MockMvc;
  * 接口必须保持 routingReady=false、routingPosition=null 并保留不可用原因，
  * 不得把 displayPosition 自动提升为算路点。
  */
-@SpringBootTest(properties = "DB_URL=jdbc:mysql://127.0.0.1:1/llmroute")
+@SpringBootTest(properties = "spring.datasource.url=")
 @AutoConfigureMockMvc
 class PlaceControllerCityDisplayOnlyTests {
 

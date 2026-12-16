@@ -47,12 +47,12 @@
 
     this.layers = [];            // {id, draw(ctx, map), z}
     this.handlers = { click: [], hover: [], move: [], zoom: [] };
-    this.dpr = Math.min(global.devicePixelRatio || 1, 2.5);
+    this.dpr = Math.min(global.devicePixelRatio || 1, 3);
     this._drag = null;
     this._anim = null;
     this._hoverPt = null;
-    this._needsDraw = true;
     this._raf = null;
+    this._events = new AbortController();
 
     this._bindEvents();
     this._resize();
@@ -61,9 +61,8 @@
       this._ro = new ResizeObserver(function () { self._resize(); });
       this._ro.observe(container);
     } else {
-      global.addEventListener('resize', function () { self._resize(); });
+      global.addEventListener('resize', function () { self._resize(); }, {signal: this._events.signal});
     }
-    this._loop();
   }
 
   MapCanvas.prototype._resize = function () {
@@ -122,6 +121,8 @@
 
   MapCanvas.prototype.setView = function (lng, lat, zoom, animate) {
     var target = { lng: lng, lat: lat, zoom: zoom == null ? this.zoom : zoom };
+    if (this._anim) cancelAnimationFrame(this._anim);
+    this._anim = null;
     if (!animate) {
       this.center = { lng: target.lng, lat: target.lat };
       this.zoom = target.zoom;
@@ -131,7 +132,6 @@
     var self = this;
     var from = { lng: this.center.lng, lat: this.center.lat, zoom: this.zoom };
     var t0 = performance.now(), dur = 620;
-    if (this._anim) cancelAnimationFrame(this._anim);
     function step(t) {
       var k = Math.min(1, (t - t0) / dur);
       var e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
@@ -147,10 +147,19 @@
     this._anim = requestAnimationFrame(step);
   };
 
-  /* 缩放使若干点适配视野 */
+  /* 缩放使若干点适配视野（pad 可为数值或 {top, right, bottom, left}） */
   MapCanvas.prototype.fitBounds = function (pts, pad, animate) {
-    pad = pad == null ? 70 : pad;
     if (!pts.length) return;
+    var top, right, bottom, left;
+    if (pad && typeof pad === 'object') {
+      top = pad.top == null ? 70 : pad.top;
+      right = pad.right == null ? 70 : pad.right;
+      bottom = pad.bottom == null ? 70 : pad.bottom;
+      left = pad.left == null ? 70 : pad.left;
+    } else {
+      var p0 = pad == null ? 70 : pad;
+      top = right = bottom = left = p0;
+    }
     var minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
     pts.forEach(function (p) {
       var q = project(p[0], p[1]);
@@ -158,30 +167,36 @@
       minY = Math.min(minY, q.y); maxY = Math.max(maxY, q.y);
     });
     var dx = Math.max(maxX - minX, 1e-9), dy = Math.max(maxY - minY, 1e-9);
-    var availW = Math.max(80, this.w - pad * 2), availH = Math.max(80, this.h - pad * 2);
+    var availW = Math.max(120, this.w - left - right);
+    var availH = Math.max(120, this.h - top - bottom);
     var zx = Math.log2(availW / (dx * TILE));
     var zy = Math.log2(availH / (dy * TILE));
     var z = Math.min(zx, zy);
     z = Math.max(this.minZoom, Math.min(this.maxZoom, z));
     var cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
-    var c = unproject(cx, cy);
+    var s = TILE * Math.pow(2, z);
+    // 按不对称边距偏移中心，使路线居中落在侧栏右侧的可见地图区域内
+    var offsetX = (left - right) / 2;
+    var offsetY = (top - bottom) / 2;
+    var c = unproject(cx - offsetX / s, cy - offsetY / s);
     this.setView(c.lng, c.lat, z, animate);
   };
 
   MapCanvas.prototype.invalidate = function () {
-    this._needsDraw = true;
+    if (this._raf !== null) return;
+    var self = this;
+    this._raf = requestAnimationFrame(function () {
+      self._raf = null;
+      self._draw();
+    });
   };
 
-  MapCanvas.prototype._loop = function () {
-    var self = this;
-    function frame() {
-      if (self._needsDraw) {
-        self._needsDraw = false;
-        self._draw();
-      }
-      self._raf = requestAnimationFrame(frame);
-    }
-    this._raf = requestAnimationFrame(frame);
+  MapCanvas.prototype.destroy = function () {
+    this._events.abort();
+    if (this._ro) this._ro.disconnect();
+    if (this._raf !== null) cancelAnimationFrame(this._raf);
+    if (this._anim !== null) cancelAnimationFrame(this._anim);
+    this.canvas.remove();
   };
 
   MapCanvas.prototype._draw = function () {
@@ -226,7 +241,7 @@
         self.invalidate();
         self.emit('move', { lng: np.lng, lat: np.lat });
       }
-    });
+    }, {signal: this._events.signal});
     global.addEventListener('mouseup', function (e) {
       if (self._drag) {
         var moved = self._drag.moved;
@@ -237,7 +252,7 @@
           self._click(p.x, p.y);
         }
       }
-    });
+    }, {signal: this._events.signal});
     c.addEventListener('mousemove', function (e) {
       if (self._drag) return;
       var p = local(e);
@@ -404,6 +419,7 @@
     MapCanvas: MapCanvas,
     project: project,
     gcjToWgs84: gcj2wgs,
+    wgs84ToGcj02: wgs2gcj,
     unproject: unproject,
     pathPolyline: pathPolyline,
     roundRect: roundRect,

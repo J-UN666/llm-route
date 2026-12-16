@@ -12,7 +12,7 @@ import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
 /** 数据文件缺失时，接口返回明确的加载错误而不是静默空列表。 */
-@SpringBootTest(properties = "DB_URL=jdbc:mysql://127.0.0.1:1/llmroute")
+@SpringBootTest(properties = "spring.datasource.url=")
 @AutoConfigureMockMvc
 @TestPropertySource(properties = {
         "campus.data-root=/tmp/llm-route-missing-data-root",

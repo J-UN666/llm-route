@@ -11,7 +11,96 @@
   const settings = byId('settings');
   const messages = byId('messages');
   const clarifications = byId('clarifications');
+  const exampleData = fetch(new URL('data/example-journey.json', location.href))
+    .then(response => response.ok ? response.json() : null).catch(() => null);
+  const themeStorageKey = 'zhixing.web.theme.v1';
+
+  function applyTheme(next, persist = false) {
+    const theme = next === 'dark' ? 'dark' : 'light';
+    document.documentElement.dataset.theme = theme;
+    const toggle = byId('theme-toggle');
+    if (toggle) {
+      toggle.setAttribute('aria-pressed', String(theme === 'dark'));
+      toggle.setAttribute('aria-label', theme === 'dark' ? '切换到浅色模式' : '切换到深色模式');
+    }
+    const label = byId('theme-label');
+    if (label) label.textContent = theme === 'dark' ? '浅色' : '深色';
+    if (persist) {
+      try { localStorage.setItem(themeStorageKey, theme); } catch {}
+    }
+    return theme;
+  }
+
+  let initialTheme = 'light';
+  try {
+    const savedTheme = localStorage.getItem(themeStorageKey);
+    if (savedTheme === 'dark' || savedTheme === 'light') initialTheme = savedTheme;
+  } catch {}
+  applyTheme(initialTheme, false);
+
   const routeMap = new window.RouteMap(byId('route-map'), byId('map-status'));
+  if (typeof routeMap.setTheme === 'function') routeMap.setTheme(initialTheme);
+
+  function renderMapEngineStatus(info) {
+    const badge = byId('map-engine-status');
+    const defaultBtn = byId('use-default-map');
+    const libreBtn = byId('use-maplibre');
+    const offlineBtn = byId('use-offline-map');
+    if (badge) {
+      badge.textContent = info.active === 'amap'
+        ? '高德 2.0 · 服务端配置'
+        : info.active === 'maplibre' ? 'OpenFreeMap 在线矢量底图' : '校内离线矢量底图';
+    }
+    if (defaultBtn && libreBtn && offlineBtn) {
+      defaultBtn.setAttribute('aria-pressed', String(info.mode === 'default'));
+      libreBtn.setAttribute('aria-pressed', String(info.mode === 'maplibre'));
+      offlineBtn.setAttribute('aria-pressed', String(info.mode === 'offline'));
+    }
+  }
+
+  if (typeof routeMap.onEngineChange === 'function') {
+    routeMap.onEngineChange(renderMapEngineStatus);
+  }
+
+  for (const [id, mode] of [['use-default-map', 'default'], ['use-maplibre', 'maplibre'], ['use-offline-map', 'offline']]) {
+    byId(id).addEventListener('click', async () => {
+      const fb = byId('map-config-feedback');
+      feedback(fb, '正在切换底图…');
+      const info = await routeMap.configureMap(mode);
+      if (!info) return;
+      const fellBack = info.active === 'canvas' && mode !== 'offline';
+      feedback(fb, fellBack ? '在线底图暂不可用，已切换到校内离线底图' : '底图已切换');
+    });
+  }
+
+  const themeToggle = byId('theme-toggle');
+  if (themeToggle) {
+    themeToggle.addEventListener('click', () => {
+      const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+      applyTheme(next, true);
+      if (typeof routeMap.setTheme === 'function') routeMap.setTheme(next);
+    });
+  }
+
+  function setDrawerCollapsed(collapsed) {
+    document.body.classList.toggle('drawer-collapsed', collapsed);
+    byId('inspector-panel').inert = collapsed;
+    const btn = byId('drawer-toggle');
+    if (btn) btn.setAttribute('aria-expanded', String(!collapsed));
+    const label = byId('drawer-label');
+    if (label) label.textContent = collapsed ? '展开' : '收起';
+    setTimeout(() => routeMap.fit(), 290);
+  }
+
+  window.matchMedia('(max-width: 860px)').addEventListener('change', event => {
+    if (event.matches) setDrawerCollapsed(false);
+  });
+  const drawerToggle = byId('drawer-toggle');
+  if (drawerToggle) {
+    drawerToggle.addEventListener('click', () => {
+      setDrawerCollapsed(!document.body.classList.contains('drawer-collapsed'));
+    });
+  }
   const chatSessionKey = 'zhixing.web.conversation.v1';
   const defaultMapSection = 'campus';
   const views = {form: {}, chat: {}, meeting: {}};
@@ -22,10 +111,15 @@
   const formatArrival = new Intl.DateTimeFormat('zh-CN', {timeZone: 'Asia/Shanghai',
     month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'});
   let mode = 'form';
+  let arriveByMode = false;
+  let paretoMode = false;
   let assistantView = 'chat';
   let serviceToken = null;
   let serviceInfo = null;
   let personalMode = false;
+  let defaultAvailability = null;
+  let availabilityUnreachable = false;
+  let availabilityRequest = 0;
   let settingsBusy = false;
   let formBusy = false;
   let gateRequest;
@@ -96,6 +190,51 @@
     byId('use-default').hidden = !personalMode;
     byId('remove-amap').hidden = !serviceInfo?.amapVerified;
     byId('remove-model').hidden = !serviceInfo?.modelVerified;
+    renderOfflineNotice();
+  }
+
+  function renderOfflineNotice() {
+    let reason = '';
+    if (!navigator.onLine) {
+      reason = '设备当前离线。';
+    } else if (availabilityUnreachable) {
+      reason = '暂时无法连接出行服务。';
+    } else if (personalMode) {
+      const current = serviceInfo && Date.parse(serviceInfo.expiresAt) > Date.now() ? serviceInfo : null;
+      if (!current?.amapVerified) reason = '请先在设置中验证高德 Web 服务 Key。';
+      else if (mode === 'chat' && !current.modelVerified) reason = '请先在设置中验证模型 API Key。';
+    } else if (defaultAvailability?.demo) {
+      reason = '当前使用离线演示服务。';
+    } else if (defaultAvailability?.routingConfigured === false) {
+      reason = '默认服务尚未配置高德 Web 服务 Key。';
+    } else if (mode === 'chat' && defaultAvailability?.modelConfigured === false) {
+      reason = '默认服务尚未配置模型 API Key。';
+    }
+    byId('offline-notice').hidden = !reason;
+    byId('offline-reason').textContent = reason;
+    byId('show-example').disabled = formBusy;
+  }
+
+  async function refreshAvailability() {
+    const sequence = ++availabilityRequest;
+    if (!navigator.onLine) {
+      renderOfflineNotice();
+      return;
+    }
+    let availability = null;
+    let unreachable = false;
+    try {
+      const response = await fetch('/api/service-availability', {cache: 'no-store', signal: AbortSignal.timeout(4000)});
+      if (response.ok) availability = await response.json().catch(() => null);
+    } catch {
+      unreachable = true;
+    }
+    if (sequence !== availabilityRequest) return;
+    const previousDemo = defaultAvailability?.demo === true;
+    defaultAvailability = availability;
+    availabilityUnreachable = unreachable;
+    renderOfflineNotice();
+    if (previousDemo !== (availability?.demo === true)) refreshGates();
   }
 
   function expireService() {
@@ -126,9 +265,17 @@
     }
   }
 
-  byId('open-settings').addEventListener('click', () => {
+  byId('open-settings').addEventListener('click', async () => {
     settings.showModal();
     if (serviceInfo?.expiresAt && Date.parse(serviceInfo.expiresAt) <= Date.now()) expireService();
+    if (defaultAvailability === null && !availabilityUnreachable) await refreshAvailability();
+    const demo = defaultAvailability?.demo === true;
+    byId('amap-config').hidden = demo;
+    byId('model-config').hidden = demo;
+    if (demo) {
+      feedback(byId('config-feedback'), '离线演示使用固定数据。启用真实服务后可配置个人 Key。');
+      return;
+    }
     if (!byId('model').options.length) {
       void configure(async () => {
         const {models} = await request('/api/service-config/options');
@@ -189,13 +336,17 @@
     feedback(byId('config-feedback'), '填写个人 Key 需要从 HTTPS 演示地址打开网页', true);
   }
   renderServices();
+  window.addEventListener('offline', refreshAvailability);
+  window.addEventListener('online', refreshAvailability);
+  window.addEventListener('focus', refreshAvailability);
+  void refreshAvailability();
 
   function placeButton(item) {
     const button = element('button', 'place-option');
     button.type = 'button';
     button.disabled = !item.routingReady;
     button.append(element('strong', '', item.name));
-    const detail = [item.address, !item.routingReady && (item.unavailableReason || '暂无法算路')].filter(Boolean);
+    const detail = [item.address, !item.routingReady && '暂未开放路线'].filter(Boolean);
     if (detail.length) button.append(element('small', 'unemphasized', detail.join(' · ')));
     return button;
   }
@@ -207,27 +358,61 @@
     let current = null;
     let timer;
     let abort;
+    input.setAttribute('aria-controls', list.id);
+    function navigate(event) {
+      if (event.isComposing || list.hidden) return;
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        input.focus();
+        list.hidden = true;
+        feedback(hint, '已收起候选，修改关键词可重新搜索');
+        return;
+      }
+      if (!['ArrowDown', 'ArrowUp'].includes(event.key)) return;
+      const choices = [input, ...list.querySelectorAll('button:enabled')];
+      const index = choices.indexOf(event.target);
+      if (index < 0) return;
+      event.preventDefault();
+      const direction = event.key === 'ArrowDown' ? 1 : -1;
+      choices[(index + direction + choices.length) % choices.length].focus();
+    }
+    input.addEventListener('keydown', navigate);
+    list.addEventListener('keydown', navigate);
     input.addEventListener('input', () => {
       current = null;
       onChange?.();
+      search();
+    });
+    input.addEventListener('focus', () => {
+      if (scope === 'CAMPUS' && !current && !input.value.trim() && list.hidden) search();
+    });
+    function search() {
       clearTimeout(timer);
       abort?.abort();
       list.replaceChildren();
       list.hidden = true;
       feedback(hint);
       const keyword = input.value.trim();
-      if (!keyword) return;
+      if (!keyword && scope !== 'CAMPUS') return;
       const controller = new AbortController();
       abort = controller;
       timer = setTimeout(async () => {
         feedback(hint, '正在搜索…');
         try {
           const query = new URLSearchParams({keyword, scope});
+          if (!keyword) query.set('routableOnly', 'true');
           const {items} = await request(`/api/places?${query}`,
             {personal: scope === 'CITY', signal: controller.signal});
           if (controller.signal.aborted) return;
-          feedback(hint, items.length ? '请选择一个地点' : '没有找到匹配的地点');
-          for (const item of items) {
+          const demoCity = scope === 'CITY' && defaultAvailability?.demo;
+          const choices = items.filter(item => item.routingReady && (!demoCity || ['C01', 'C02'].includes(item.id)));
+          let message = '没有找到匹配的地点';
+          if (choices.length) message = '点击选择，或用方向键选择后按回车确认';
+          else if (demoCity) message = '演示模式请选择天府广场或春熙路';
+          else if (items.length) message = scope === 'CAMPUS'
+            ? '该地点暂未开放步行路线，清空后可查看其他起点' : '该地点暂不可选，请换一个地址';
+          feedback(hint, message);
+          for (const item of choices) {
             const button = placeButton(item);
             button.addEventListener('click', () => {
               current = item;
@@ -241,12 +426,12 @@
             li.append(button);
             list.append(li);
           }
-          list.hidden = items.length === 0;
+          list.hidden = choices.length === 0;
         } catch (error) {
           if (!controller.signal.aborted) feedback(hint, explain(error), true);
         }
-      }, 270);
-    });
+      }, keyword ? 270 : 0);
+    }
     return {selected: () => current, focus: () => input.focus()};
   }
 
@@ -262,6 +447,7 @@
 
   async function refreshGates(reset = false) {
     gateRequest?.abort();
+    const field = byId('exit-gate-field');
     const select = byId('exit-gate');
     const hint = byId('gate-feedback');
     const start = origin.selected();
@@ -269,7 +455,8 @@
     if (reset || !start) {
       select.replaceChildren(new Option('自动选择最快校门', ''));
     }
-    select.disabled = !start || !departure;
+    field.hidden = arriveByMode || paretoMode || defaultAvailability?.demo === true;
+    select.disabled = field.hidden || !start || !departure;
     feedback(hint);
     if (select.disabled) return;
     const controller = new AbortController();
@@ -311,23 +498,31 @@
   setDepartureNow();
   refreshGates();
   byId('departure').addEventListener('change', () => refreshGates());
+  function clearOldRoute() {
+    if (!views.form.journey) return;
+    showJourney('form', null);
+    status('出行条件已修改，请重新查询', false, 'form');
+  }
+  byId('route-form').addEventListener('input', clearOldRoute);
   byId('departure-now').addEventListener('click', () => {
+    clearOldRoute();
     setDepartureNow();
     refreshGates();
   });
 
-  let arriveByMode = false;
   const routeTimes = {departure: byId('departure').value, arrival: ''};
   document.querySelectorAll('input[name="time-mode"]').forEach(input => input.addEventListener('change', () => {
     routeTimes[arriveByMode ? 'arrival' : 'departure'] = byId('departure').value;
     arriveByMode = input.value === 'arrival';
-    byId('departure').value = routeTimes[input.value];
+    paretoMode = input.value === 'pareto';
+    byId('pareto-hint').hidden = !paretoMode;
+    byId('departure').value = routeTimes[arriveByMode ? 'arrival' : 'departure'];
     byId('route-time-label').textContent = arriveByMode ? '最迟到达时间' : '出发时间';
     byId('departure-now').hidden = arriveByMode;
     byId('route-time-hint').hidden = !arriveByMode;
-    byId('arrival-preference').hidden = !arriveByMode;
-    byId('exit-gate-field').hidden = arriveByMode;
+    byId('arrival-preference').hidden = !arriveByMode && !paretoMode;
     byId('plan-button').textContent = arriveByMode ? '查询最晚出发' : '查询路线';
+    void refreshGates();
     status('', false, 'form');
     showJourney('form', null);
   }));
@@ -338,7 +533,7 @@
 
 
   function minutes(seconds) {
-    return Number.isFinite(seconds) ? `${Math.ceil(seconds / 60)} 分钟` : '耗时未提供';
+    return Number.isFinite(seconds) ? `约 ${Math.max(1, Math.round(seconds / 60))} 分钟` : '耗时未提供';
   }
 
   function distance(value) {
@@ -348,7 +543,15 @@
 
   function showJourney(target, journey) {
     Object.assign(views[target], {journey, meeting: null, selected: 0, section: defaultMapSection});
-    if (target === mode) renderJourney();
+    if (target === mode) {
+      renderJourney();
+      if (journey?.plans?.length) {
+        const opts = byId('route-options');
+        if (opts && !opts.hidden) {
+          requestAnimationFrame(() => opts.scrollIntoView({behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'nearest'}));
+        }
+      }
+    }
   }
 
   function renderJourney() {
@@ -388,6 +591,7 @@
       button.addEventListener('click', () => {
         views[mode].selected = index;
         renderJourney();
+        byId('plan-list').children[index]?.focus({preventScroll: true});
       });
       return button;
     }));
@@ -470,10 +674,29 @@
     renderSteps(plan);
   }
 
+  byId('copy-trip').addEventListener('click', async () => {
+    const steps = byId('route-steps');
+    const note = byId('copy-feedback');
+    const text = [steps.dataset.summary, steps.innerText].join('\n');
+    try {
+      await navigator.clipboard.writeText(text);
+      feedback(note, '已复制当前方案的行程分段');
+    } catch {
+      window.getSelection()?.selectAllChildren(steps);
+      feedback(note, '无法访问剪贴板，请手动复制已选分段', true);
+    }
+  });
+
   function renderSteps(plan) {
     const target = byId('route-steps');
     target.replaceChildren();
+    feedback(byId('copy-feedback'));
     if (!plan) return;
+    target.dataset.summary = [
+      '交大智行 · ' + byId('provider').textContent,
+      [plan.gateExitPoint?.name, plan.destinationPoint?.name].filter(Boolean).join(' → '),
+      beijingTime(plan.departureTime) + ' 出发 · 全程 ' + minutes(plan.totalDurationSeconds)
+    ].filter(Boolean).join('\n');
     const ordered = [...plan.segments].sort((a, b) => a.sequence - b.sequence);
     const campus = ordered.filter(step => step.mode === 'CAMPUS_WALK');
     const city = ordered.filter(step => step.mode !== 'CAMPUS_WALK');
@@ -572,9 +795,23 @@
     const nextMinute = Math.ceil((Date.now() + 1000) / minute) * minute;
     return {
       estimatedDeparture,
+      provider: probe.provider,
       searchFrom: new Date(Math.min(deadline, Math.max(nextMinute, estimate))).toISOString()
     };
   }
+
+  byId('show-example').addEventListener('click', async () => {
+    const example = await exampleData;
+    if (formBusy) return;
+    if (mode !== 'form') switchView('form');
+    if (!example) {
+      status('示例文件加载失败，请刷新页面后重试。', true, 'form');
+      return;
+    }
+    void routeMap.configureMap('offline', {persist: false});
+    showJourney('form', example);
+    status('图书馆 → 天府广场 · 离线示例', false, 'form');
+  });
 
   byId('route-form').addEventListener('submit', async event => {
     event.preventDefault();
@@ -590,6 +827,7 @@
       [arriveByMode ? 'arriveBy' : 'departureTime']: `${byId('departure').value}:00+08:00`,
       preference: document.querySelector('input[name="preference"]:checked').value};
     formBusy = true;
+    renderOfflineNotice();
     byId('form-fields').disabled = true;
     status(arriveByMode ? '正在查询最晚出发时间…' : '正在查询路线…', false, 'form');
     showJourney('form', null);
@@ -623,7 +861,8 @@
         const coverage = !result.laterSamplesVerified && (latest || estimate?.estimatedDeparture < Date.now())
           ? '。部分时刻查询结果不完整'
           : '';
-        showJourney('form', {plans, warnings, latestDeparture: true});
+        const provider = defaultAvailability?.demo ? 'DEMO' : estimate?.provider;
+        showJourney('form', {plans, warnings, provider, latestDeparture: true});
         const lastSample = result.samples.at(-1);
         const range = lastSample
           ? `。查询时段 ${beijingTime(lastSample.departureTime)} 至 ${beijingTime(result.samples[0].departureTime)}，间隔 ${result.stepMinutes} 分钟`
@@ -631,8 +870,14 @@
         status(summary + coverage + range, false, 'form');
         return;
       }
+      if (paretoMode) {
+        const result = await request('/api/journeys', {method: 'POST', personal: true, body: {...body, ranking: 'PARETO'}});
+        showJourney('form', result);
+        status(result.plans.length ? 'Pareto 智能排序 · 公交地铁' : '暂无可用路线', false, 'form');
+        return;
+      }
       const journey = await queryRoutes({originId: start.id, destinationId: end.id,
-        departureTime: departureTime(), gateId: byId('exit-gate').value || null});
+        departureTime: departureTime(), gateId: byId('exit-gate').disabled ? null : byId('exit-gate').value || null});
       showJourney('form', journey);
       status(journey.status === 'NO_ROUTE' ? journey.warnings?.join('；') || '当前暂无可用路线' : '', false, 'form');
     } catch (error) {
@@ -640,20 +885,22 @@
     } finally {
       formBusy = false;
       byId('form-fields').disabled = false;
+      renderOfflineNotice();
     }
   });
 
   async function queryRoutes(body) {
-    try {
-      return await request('/api/journeys/by-mode', {method: 'POST', personal: true, body});
-    } catch (error) {
-      // 离线演示继续使用原有的公交地铁示例接口。
-      if (error.status !== 404 || error.code) throw error;
-      if (body.gateId) throw new ApiError('离线演示使用默认校门，请改选自动');
-      const {originId, destinationId, departureTime} = body;
-      return request('/api/journeys', {method: 'POST', personal: true,
-        body: {originId, destinationId, departureTime, preference: 'RECOMMENDED'}});
+    if (!defaultAvailability?.demo) {
+      try {
+        return await request('/api/journeys/by-mode', {method: 'POST', personal: true, body});
+      } catch (error) {
+        if (error.status !== 404 || error.code) throw error;
+        if (body.gateId) throw new ApiError('离线演示使用默认校门，请改选自动');
+      }
     }
+    const {originId, destinationId, departureTime} = body;
+    return request('/api/journeys', {method: 'POST', personal: true,
+      body: {originId, destinationId, departureTime, preference: 'RECOMMENDED'}});
   }
 
   const meetingForm = byId('meeting-form');
@@ -682,6 +929,10 @@
   meetingForm.addEventListener('submit', async event => {
     event.preventDefault();
     if (meetingFields.disabled) return;
+    if (defaultAvailability?.demo) {
+      status('双人会合需要真实高德服务，离线演示可体验普通路线和多轮问路。', true, 'meeting');
+      return;
+    }
     const action = meetingAction();
     const campus = campusMeetingOrigin.selected();
     const city = cityMeetingOrigin.selected();
@@ -834,6 +1085,15 @@
     status(reply.error ? explain(reply.error) : note, Boolean(reply.error), 'chat');
   }
 
+  function newRequestId() {
+    if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+    const bytes = crypto.getRandomValues(new Uint8Array(16));
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    const hex = Array.from(bytes, value => value.toString(16).padStart(2, '0')).join('');
+    return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-');
+  }
+
   async function turn(input, label, retry = false) {
     if (chatBusy) return;
     chatControls(true);
@@ -854,7 +1114,7 @@
       }
       if (!retry) {
         pending = {body: {...input, conversationId: conversation.conversationId,
-          stateVersion: conversation.stateVersion, clientRequestId: crypto.randomUUID()}, label};
+          stateVersion: conversation.stateVersion, clientRequestId: newRequestId()}, label};
       }
       const reply = await request('/api/assistant/query',
         {method: 'POST', personal: true, headers: chatHeaders(), body: pending.body});
@@ -903,6 +1163,7 @@
   });
 
   function switchView(next) {
+    if (document.body.classList.contains('drawer-collapsed')) setDrawerCollapsed(false);
     mode = next;
     document.querySelectorAll('[data-mode]').forEach(button => {
       button.setAttribute('aria-pressed', String(button.dataset.mode === (mode === 'form' ? 'form' : 'chat')));
@@ -915,6 +1176,7 @@
     byId('chat-panel').hidden = mode !== 'chat';
     byId('meeting-form').hidden = mode !== 'meeting';
     feedback(byId('query-status'), views[mode].status, views[mode].failed);
+    renderOfflineNotice();
     renderJourney();
   }
 
@@ -938,12 +1200,4 @@
       .finally(() => chatControls(false));
   }
 
-  if (location.protocol === 'http:' && location.hostname === '127.0.0.1' && location.port === '5178') {
-    fetch('/actuator/health/liveness', {cache: 'no-store'}).then(response => {
-      if (response.ok) return;
-      const link = element('a', '', '打开 HTTPS 网页演示');
-      link.href = 'https://127.0.0.1:8443/web/index.html';
-      byId('query-status').replaceChildren('请先启动个人 Key 演示，再', link, '。');
-    }).catch(() => {});
-  }
 })();

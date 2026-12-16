@@ -29,7 +29,6 @@ export interface PlaceCandidate {
   displayPosition: GeoPosition | null;
   routingPosition: GeoPosition | null;
   dataVersion: string | null;
-  sourceRefs: string[];
 }
 
 /** `GET /api/places` 响应体。 */
@@ -60,6 +59,8 @@ export function preferenceLabel(preference: JourneyPreference): string {
 
 /** POST /api/journeys 请求体：departureTime 必须是带 +08:00 的 ISO 8601。 */
 export interface JourneyRequest {
+  kind?: "normal" | "modes" | "latest" | "pareto";
+  gateId?: string;
   originId: string;
   destinationId: string;
   departureTime: string;
@@ -85,7 +86,7 @@ export interface JourneyPoint {
 /** 行程段可用的几何线，坐标系统在字段中显式标注。 */
 export interface JourneyGeometry {
   type: 'LineString' | (string & {});
-  coordinates: Array<[number, number]> | null;
+  coordinates: number[][] | null;
   coordinateSystem: string;
 }
 
@@ -109,13 +110,15 @@ export interface JourneySegment {
 
 /** 单条候选方案。缺失指标保持 null，页面显示“未提供”。 */
 export interface JourneyPlan {
+  label?: string;
+  totalDistanceMeters?: number | null;
   planId: string;
   originId: string;
   destinationId: string;
   gateId: string | null;
   gateExitPoint: JourneyPoint | null;
   destinationPoint?: JourneyPoint | null;
-  departureTime: string;
+  departureTime: string | null;
   cityDepartureTime: string | null;
   providerDepartureTime: string | null;
   roundingWaitSeconds: number | null;
@@ -125,7 +128,6 @@ export interface JourneyPlan {
   transferCount: number | null;
   costYuan: number | null;
   segments: JourneySegment[];
-  sources: string[];
   queriedAt: string | null;
   campusDataVersion: string | null;
 }
@@ -135,7 +137,7 @@ export interface JourneyResponse {
   requestId: string;
   status: JourneyStatus;
   plans: JourneyPlan[];
-  queriedAt: string;
+  queriedAt: string | null;
   campusDataVersion: string;
   provider: string;
   warnings?: string[];

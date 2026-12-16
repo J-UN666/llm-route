@@ -10,7 +10,6 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
 import org.springframework.core.env.Profiles;
-import org.springframework.jdbc.core.JdbcTemplate;
 
 @Configuration(proxyBeanMethods = false)
 class RoutingHealth {
@@ -38,15 +37,4 @@ class RoutingHealth {
         return () -> settings.isConfigured() ? Health.up().build() : Health.down().build();
     }
 
-    @Bean
-    HealthIndicator conversationSchema(JdbcTemplate jdbc) {
-        return () -> {
-            try {
-                jdbc.execute("SELECT 1 FROM conversation_turn LIMIT 0");
-                return Health.up().build();
-            } catch (RuntimeException ex) {
-                return Health.down().build();
-            }
-        };
-    }
 }

@@ -8,11 +8,18 @@ package cn.swjtu.zhixing.journey;
  * {@code DEPARTURE_TIME_INVALID} 错误而不是笼统的反序列化错误。</p>
  *
  * <p>{@code preference} 取值必须为 {@link cn.swjtu.zhixing.transit.TransitPreference}
- * 的枚举名：{@code RECOMMENDED}、{@code LESS_WALKING}、{@code FEWER_TRANSFERS}。</p>
+ * 的枚举名：{@code RECOMMENDED}、{@code LESS_WALKING}、{@code FEWER_TRANSFERS}、
+ * {@code METRO_FIRST} 或 {@code METRO_ONLY}。</p>
  */
 public record JourneyRequest(
         String originId,
         String destinationId,
         String departureTime,
-        String preference) {
+        String preference,
+        Ranking ranking) {
+    public enum Ranking { LEGACY, PARETO }
+
+    public JourneyRequest(String originId, String destinationId, String departureTime, String preference) {
+        this(originId, destinationId, departureTime, preference, null);
+    }
 }

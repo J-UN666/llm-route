@@ -16,7 +16,10 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties = "DB_URL=jdbc:mysql://127.0.0.1:1/llmroute")
+        properties = {
+                "spring.datasource.url=jdbc:mysql://127.0.0.1:1/llmroute",
+                "spring.datasource.hikari.connection-timeout=250"
+        })
 class HealthEndpointTests {
 
     private final HttpClient httpClient = HttpClient.newBuilder()
@@ -38,11 +41,11 @@ class HealthEndpointTests {
     }
 
     @Test
-    void readinessIsDownWhenDatabaseIsUnavailable() throws Exception {
+    void readinessUsesTemporarySessionsWhenDatabaseIsUnavailable() throws Exception {
         HttpResponse<String> response = get("/actuator/health/readiness");
 
-        assertThat(response.statusCode()).isEqualTo(503);
-        assertThat(response.body()).contains("\"status\":\"DOWN\"");
+        assertThat(response.statusCode()).isEqualTo(200);
+        assertThat(response.body()).contains("\"status\":\"UP\"");
     }
 
     @Test

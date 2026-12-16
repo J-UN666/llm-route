@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>交大智行 · 本机启动</title>
+<style nonce="NONCE">
+*{box-sizing:border-box}body{margin:0;background:#f3f6fa;color:#142946;font:15px/1.65 system-ui,sans-serif}
+main{max-width:870px;margin:auto;padding:6vh 22px}header,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{margin-bottom:26px}h1,h2,p{margin:0}h1{font-size:28px}h2{font-size:19px;margin-bottom:14px}
+small,p{font-size:14px;color:#516680}small{display:block}header span{color:#056953;background:#dcf6ed;border-radius:24px;padding:5px 14px}
+section,details{border:1px solid #dae3ef;border-radius:20px;background:white;padding:24px;margin-bottom:16px;box-shadow:0 6px 18px #19375e07}
+fieldset{padding:0;border:none;margin:0 0 20px;min-width:0}legend{font-weight:650;margin:0 0 9px}
+.choices,.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(152px,1fr));gap:10px}
+.choices label{cursor:pointer;border:1px solid #d4dfeb;border-radius:12px;padding:13px;display:flex;gap:8px;align-items:center}
+.choices label:has(:checked){color:#0756bc;background:#eff6ff;border-color:#2475de}
+input{accent-color:#075fcc;font:inherit;margin:0}input[type=password],input[type=text]{width:100%;border:1px solid #bacbdd;border-radius:9px;padding:9px 12px;margin-top:5px}
+button,.link{background:#075ccc;color:white;border:none;cursor:pointer;border-radius:10px;padding:11px 20px;font:inherit;font-weight:600;text-decoration:none}
+button:disabled{opacity:.55;cursor:default}button.secondary{background:#ebf2fa;color:#194775}button.clear{background:none;color:#ae342f}
+a{color:#075bbb}summary{cursor:pointer;font-size:18px;font-weight:650}summary span{font-size:14px;font-weight:400;margin-left:12px;color:#39628b}
+.grid{grid-template-columns:repeat(auto-fit,minmax(min(290px,100%),1fr));margin:16px 0;gap:14px}
+.grid label{font-weight:550}details p,fieldset p,#result{margin-top:12px}#result{overflow-wrap:anywhere}
+#message{max-width:100%;overflow-wrap:anywhere}#message[data-phase=error],#error{color:#ac281e}
+#message[data-phase=running]{color:#006e51}#message[data-phase=building]::before{content:'◷ ';color:#075ccc}
+#start{min-width:170px}footer{padding:0 5px;color:#52667d;font-size:14px}
+:focus-visible{outline:3px solid #e78212;outline-offset:3px}
+@media(max-width:540px){main{padding:24px 14px}section,details{padding:17px}.choices{grid-template-columns:1fr}#start{width:100%}}
+</style>
+<main>
+<header><div><h1>交大智行</h1><p>犀浦校区 · 本机启动面板</p></div><span>仅本机访问</span></header>
+<section>
+<fieldset id="target"><legend>打开哪个端？</legend><div class="choices">
+<label><input type="radio" name="target" value="web" checked>网页</label>
+<label><input type="radio" name="target" value="mini">微信小程序</label>
+<label><input type="radio" name="target" value="both">两端一起</label>
+</div></fieldset>
+<fieldset id="mode"><legend>选择服务</legend><div class="choices">
+<label><input type="radio" name="mode" value="demo" checked>离线演示 · 免 Key</label>
+<label><input type="radio" name="mode" value="live">真实路线 · 使用我的 Key</label>
+</div><p id="hint"></p></fieldset>
+<div class="row"><strong role="status" id="message">正在连接…</strong><button id="start" disabled>一键启动</button><button class="secondary" id="stop" hidden>停止服务</button></div>
+<div id="result" hidden>
+<a id="web" target="_blank" rel="noopener">打开网页 ↗</a>
+<div id="mini"><p>微信开发者工具中选择「导入」，使用测试号或自己的 AppID，选择「不使用云服务」。本机 HTTP 调试请在本地设置允许调试请求。</p>
+<code id="dir"></code><div class="row"><button class="secondary" id="folder">打开小程序目录</button>
+<a href="https://developers.weixin.qq.com/miniprogram/dev/devtools/download.html" target="_blank" rel="noopener">下载微信开发者工具 ↗</a></div></div>
+</div></section>
+<details id="settings"><summary>Key 设置<span id="saved"></span></summary>
+<p>普通路线只需高德 Web 服务 Key。自然语言问路另填 DeepSeek Key，默认使用 deepseek-flash。</p>
+<div class="grid">
+<label>高德 Web 服务 Key<input id="amap" type="password" autocomplete="off"></label>
+<label>DeepSeek API Key<input id="llm" type="password" autocomplete="off"></label>
+<label>高德网页 JS Key（可选）<input id="js" type="password" autocomplete="off"></label>
+<label>高德 JS 安全密钥（可选）<input id="code" type="password" autocomplete="off"></label>
+<label>微信 AppID（可选）<input id="appid" type="text" autocomplete="off"></label>
+</div>
+<small>留空保留已保存项，填 - 移除单项。JS Key 与安全密钥需成对配置。JS Key 用于网页加载地图，其余密钥仅供后端使用。</small>
+<small>配置以明文存放在本项目的 .zhixing-local/keys.json，已排除 Git。共用电脑使用后请清除。</small>
+<p class="row"><button id="save">保存到本机</button><button class="clear" id="clear">清除本机配置</button></p>
+<p><a target="_blank" rel="noopener" href="https://console.amap.com/dev/key/app">高德控制台 ↗</a>　<a target="_blank" rel="noopener" href="https://platform.deepseek.com/api_keys">DeepSeek 控制台 ↗</a></p>
+</details>
+<p role="alert" id="error"></p>
+<footer>首次启动需要联网，缺少 JDK 21 时将自动下载。请保留启动终端，按 Ctrl+C 退出。关闭网页不会停止服务。</footer>
+</main>
+<script nonce="NONCE">
+const id=k=>document.getElementById(k);
+const inputs=[...document.querySelectorAll('.grid input')];
+const value=name=>document.querySelector('input[name="'+name+'"]:checked').value;
+const choose=(name,key)=>{document.querySelector('input[name="'+name+'"][value="'+key+'"]').checked=true};
+let state, pending=false;
+function hints(){
+  const demo=value('mode')==='demo';
+  id('hint').textContent=demo?'支持天府广场和春熙路，城市段使用固定示例。':
+    !state?.saved.includes('amap')?'请先在下方保存高德 Web 服务 Key。':
+    state.saved.includes('llm')?'已填写路线和问路 Key，实际可用性以查询结果为准。':'已填写路线 Key。需要问路时请补充模型 Key。';
+}
+id('mode').onchange=()=>{hints();if(value('mode')==='live'&&!state?.saved.includes('amap'))id('settings').open=true};
+async function send(action,fields={}){
+  if(pending&&action==='status')return;
+  if(pending){setTimeout(()=>send(action,fields),100);return;}
+  pending=true;
+  if(action!=='status')id('error').textContent='';
+  try{
+    const res=await fetch('/control',{method:'POST',headers:{'Content-Type':'application/json','X-Launcher':'NONCE'},body:JSON.stringify({action,...fields})});
+    const data=await res.json();
+    if(!res.ok)throw Error(data.error);
+    const locked=['building','running','stopping'].includes(data.phase);
+    if(!state||action==='save'||action==='clear'||locked)choose('mode',data.demo?'demo':'live');
+    if(locked)choose('target',data.target);
+    if(action==='save'||action==='clear')inputs.forEach(input=>input.value='');
+    state=data;
+    id('message').textContent=data.message;
+    id('message').dataset.phase=data.phase;
+    id('saved').textContent=data.saved.length?'已保存 '+data.saved.length+' 项':'尚未配置';
+    for(const input of inputs)input.placeholder=data.saved.includes(input.id)?'已保存 · 留空保留':'未填写';
+    for(const el of [...inputs,id('save'),id('clear'),id('mode'),id('target')])el.disabled=locked;
+    id('start').disabled=false;
+    id('start').hidden=locked;
+    id('stop').hidden=!locked;
+    id('stop').disabled=data.phase==='stopping';
+    id('result').hidden=data.phase!=='running';
+    id('web').href=data.base+'/web/index.html';
+    id('mini').hidden=data.target==='web';
+    id('dir').textContent=data.project;
+    hints();
+  }catch(e){
+    if(action==='status'){id('message').textContent='面板已断开，请重新双击启动文件。';id('start').disabled=true;id('result').hidden=true;}
+    else id('error').textContent=e.message;
+  }finally{pending=false}
+}
+id('save').onclick=()=>send('save',Object.fromEntries(inputs.map(input=>[input.id,input.value])));
+id('clear').onclick=()=>{if(confirm('清除启动器保存的全部 Key 和 AppID？'))send('clear')};
+id('stop').onclick=()=>send('stop');
+id('folder').onclick=()=>send('folder');
+id('start').onclick=()=>{
+  if(inputs.some(input=>input.value.trim())||(value('mode')==='live'&&!state.saved.includes('amap'))){
+    id('settings').open=true;id('amap').focus();id('error').textContent='请先保存下方配置。';return;
+  }
+  send('start',{target:value('target'),demo:value('mode')==='demo'});
+};
+send('status');setInterval(()=>send('status'),1400);
+</script>
+</html>

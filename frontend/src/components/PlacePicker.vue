@@ -1,5 +1,5 @@
 <template>
-  <view class="place-picker" :class="{ 'place-picker-error': !!errorText }">
+  <view class="place-picker" :class="{ 'place-picker-error': !!errorText, 'theme-dark': dark }">
     <!-- 字段标题 -->
     <view class="pp-label">
       <text v-if="tagText" class="pp-tag" :class="tagTheme === 'end' ? 'pp-tag-end' : 'pp-tag-start'">
@@ -15,6 +15,7 @@
     <view class="pp-input-wrap">
       <input
         class="pp-input"
+        :aria-label="label + (selected ? '，已确认' : '，输入后请选择候选地点')"
         :value="inputText"
         :focus="focusFlag"
         type="text"
@@ -27,27 +28,17 @@
         @blur="onBlur"
         @confirm="onConfirm"
       />
-      <view v-if="inputText" class="pp-clear" @tap.stop="onClearTap">
+      <view v-if="inputText" class="pp-clear" aria-role="button" :aria-label="'清空' + label" @tap.stop="onClearTap">
         <text class="pp-clear-text">×</text>
       </view>
     </view>
 
     <text v-if="errorText" class="pp-error-text">{{ errorText }}</text>
 
-    <!-- 已选地点 -->
-    <view v-if="selected" class="pp-selected-box">
-      <view class="pp-selected-title-row">
-        <text class="pp-selected-name">{{ selected.name }}</text>
-        <text class="pp-selected-kind">{{ kindLabel(selected) }}</text>
-      </view>
-      <text class="pp-selected-meta">{{ categoryLabel(selected.category) }}</text>
-      <text v-if="!selected.routingReady" class="pp-selected-warn">
-        {{ selected.unavailableReason || '该地点暂不可用于算路。' }}
-      </text>
-    </view>
+    <text v-if="selected?.address" class="pp-selected-meta">{{ selected.address }}</text>
 
     <!-- 候选面板 -->
-    <view v-if="panelOpen" class="pp-panel">
+    <view v-if="panelOpen && !selected" class="pp-panel">
       <view class="pp-panel-head">
         <text class="pp-panel-title">{{ panelTitle }}</text>
         <text v-if="inputText.trim()" class="pp-panel-keyword">“{{ inputText.trim() }}”</text>
@@ -61,14 +52,21 @@
       <view v-else-if="searchError" class="pp-panel-error">
         <text class="pp-error-title">地点搜索失败</text>
         <text class="pp-error-detail">{{ searchError }}</text>
-        <view class="pp-error-retry" @tap.stop="retrySearch">
+        <view class="pp-error-retry" aria-role="button" @tap.stop="retrySearch">
           <text>重试搜索</text>
         </view>
       </view>
 
-      <view v-else-if="!inputText.trim()" class="pp-panel-empty">
-        <text class="pp-empty-text">输入关键词后显示候选地点。</text>
-        <text class="pp-empty-sub">起点从校园内部地点中选择；终点从成都市区目的地中选择。</text>
+      <view v-else-if="!inputText.trim() && scope === 'CITY'" class="pp-panel-empty">
+        <text class="pp-empty-text">{{ demoCity ? '示例目的地为天府广场和春熙路' : '请输入城市地点名称' }}</text>
+      </view>
+
+      <view v-else-if="demoCity && !choices.length" class="pp-panel-empty">
+        <text class="pp-empty-text">演示模式请选择天府广场或春熙路。</text>
+      </view>
+
+      <view v-else-if="items.length && !choices.length" class="pp-panel-empty">
+        <text class="pp-empty-text">{{ scope === 'CAMPUS' ? '该地点暂未开放步行路线，清空后可查看其他起点' : '该地点暂不可选，请换一个地址' }}</text>
       </view>
 
       <view v-else-if="items.length === 0" class="pp-panel-empty">
@@ -78,10 +76,10 @@
 
       <view v-else class="pp-list">
         <view
-          v-for="(item, index) in items"
+          v-for="(item, index) in choices"
           :key="item.id"
           class="pp-candidate"
-          :class="{ 'pp-candidate-disabled': !item.routingReady }"
+          aria-role="button"
           @tap.stop="onCandidateTap(item)"
         >
           <view class="pp-candidate-main">
@@ -90,91 +88,28 @@
               <text v-if="duplicateCount(item.name) > 1" class="pp-candidate-dup">
                 同名 {{ duplicateIndex(index) }}/{{ duplicateCount(item.name) }}
               </text>
-              <text class="pp-candidate-kind">{{ kindLabel(item) }}</text>
             </view>
-            <text class="pp-candidate-meta">{{ categoryLabel(item.category) }}</text>
             <text v-if="item.address" class="pp-candidate-meta">{{ item.address }}</text>
-            <text class="pp-candidate-meta">
-              {{ positionBrief(item) }}
-            </text>
-            <text v-if="!item.routingReady" class="pp-candidate-reason">
-              {{ item.unavailableReason || '暂不可用于算路。' }}
-            </text>
           </view>
           <view class="pp-candidate-action">
-            <text>{{ item.routingReady ? '选择' : '查看' }}</text>
+            <text>选择</text>
           </view>
         </view>
       </view>
 
       <text v-if="hasDuplicateName" class="pp-panel-note">
-        有多个同名地点，请核对类别和位置后确认。
+        有多个同名地点，请核对地址后选择。
       </text>
-    </view>
-
-    <!-- 选择确认层：待核实地点只展示原因，不提供“确认选择” -->
-    <view v-if="confirming" class="pp-mask" @tap="cancelConfirm">
-      <view class="pp-sheet" @tap.stop>
-        <view class="pp-sheet-head">
-          <text class="pp-sheet-title">{{ confirming.routingReady ? '确认选择该地点' : '该地点暂不可用' }}</text>
-          <text class="pp-sheet-close" @tap.stop="cancelConfirm">×</text>
-        </view>
-        <view class="pp-sheet-body">
-          <view class="pp-row">
-            <text class="pp-k">名称</text>
-            <text class="pp-v">{{ confirming.name }}</text>
-          </view>
-          <view v-if="confirming.address" class="pp-row">
-            <text class="pp-k">地址</text>
-            <text class="pp-v">{{ confirming.address }}</text>
-          </view>
-          <view v-if="duplicateCount(confirming.name) > 1" class="pp-row">
-            <text class="pp-k">地点编号</text>
-            <text class="pp-v">{{ confirming.id }}</text>
-          </view>
-          <view class="pp-row">
-            <text class="pp-k">类别</text>
-            <text class="pp-v">{{ kindLabel(confirming) }} · {{ categoryLabel(confirming.category) }}</text>
-          </view>
-          <view class="pp-row">
-            <text class="pp-k">显示位置</text>
-            <text class="pp-v">{{ positionBrief(confirming) }}</text>
-          </view>
-          <view class="pp-row">
-            <text class="pp-k">算路位置</text>
-            <text class="pp-v">{{ routingPositionBrief(confirming) }}</text>
-          </view>
-
-          <view v-if="duplicateCount(confirming.name) > 1" class="pp-dup-notice">
-            <text>有 {{ duplicateCount(confirming.name) }} 个同名地点，请核对编号和位置。</text>
-          </view>
-
-          <view v-if="!confirming.routingReady" class="pp-block-box">
-            <text class="pp-block-text">
-              {{ confirming.unavailableReason || '该地点暂不可用于算路。' }}
-            </text>
-          </view>
-        </view>
-        <view class="pp-sheet-actions">
-          <button class="pp-btn pp-btn-cancel" @tap.stop="cancelConfirm">
-            {{ confirming.routingReady ? '取消' : '知道了' }}
-          </button>
-          <button v-if="confirming.routingReady" class="pp-btn pp-btn-ok" @tap.stop="confirmSelection">
-            确认选择
-          </button>
-        </view>
-      </view>
     </view>
   </view>
 </template>
 
 <script setup lang="ts">
-import { categoryLabel } from '@/services/place-format';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
-import type { GeoPosition, PlaceCandidate, PlaceScope } from '@/types/journey';
-import { createDebouncedTask, searchPlaces, toJourneyUiError } from '@/services/api';
+import type { PlaceCandidate, PlaceScope } from '@/types/journey';
+import { createDebouncedTask, DEMO_MODE, searchPlaces, toJourneyUiError } from '@/services/api';
 
-/** 地点输入与确认。防抖搜索并丢弃旧响应，修改文本时清除选择；待核实地点只能查看。 */
+/** 地点输入与确认。防抖搜索并丢弃旧响应，修改文本时清除选择；只允许选择可算路地点。 */
 
 const props = withDefaults(
   defineProps<{
@@ -186,13 +121,15 @@ const props = withDefaults(
     placeholder?: string;
     errorText?: string;
     required?: boolean;
+    dark?: boolean;
   }>(),
   {
     tagText: '',
     tagTheme: 'start',
     placeholder: '输入关键词搜索地点',
     errorText: '',
-    required: true
+    required: true,
+    dark: false
   }
 );
 
@@ -208,7 +145,10 @@ const items = ref<PlaceCandidate[]>([]);
 const searching = ref(false);
 const searchError = ref('');
 const panelOpen = ref(false);
-const confirming = ref<PlaceCandidate | null>(null);
+const demoCity = DEMO_MODE && props.scope === 'CITY';
+const choices = computed(() => items.value.filter(item =>
+  item.routingReady && (!demoCity || item.id === 'C01' || item.id === 'C02')
+));
 const focusFlag = ref(false);
 
 const searchVersion = ref(0);
@@ -221,6 +161,10 @@ watch(
   () => props.modelValue,
   (value) => {
     if (value === inputText.value) return;
+    searchVersion.value += 1;
+    searchDebouncer.cancel();
+    searchError.value = '';
+    searching.value = false;
     inputText.value = value;
     if (selected.value && value !== selected.value.name) {
       selected.value = null;
@@ -229,38 +173,23 @@ watch(
     if (value.trim() !== resultsKeyword.value) {
       items.value = [];
       resultsKeyword.value = '';
-      confirming.value = null;
-      searching.value = false;
     }
   }
 );
 
 const panelTitle = computed(() => {
   if (props.scope === 'CITY') return '城市目的地候选';
-  return '校园地点候选';
+  return '可选起点';
 });
 
-const hasDuplicateName = computed(() => {
-  const names = new Set<string>();
-  for (const item of items.value) {
-    if (names.has(item.name)) return true;
-    names.add(item.name);
-  }
-  return false;
-});
+const hasDuplicateName = computed(() => new Set(choices.value.map(item => item.name)).size < choices.value.length);
 
 function duplicateCount(name: string): number {
-  return items.value.filter((item) => item.name === name).length;
+  return choices.value.filter(item => item.name === name).length;
 }
 
 function duplicateIndex(index: number): number {
-  const item = items.value[index];
-  if (!item) return 1;
-  let position = 0;
-  for (let i = 0; i <= index; i += 1) {
-    if (items.value[i] && items.value[i].name === item.name) position += 1;
-  }
-  return position;
+  return choices.value.slice(0, index + 1).filter(item => item.name === choices.value[index]?.name).length;
 }
 
 /* ---------------- 搜索与版本控制 ---------------- */
@@ -268,11 +197,9 @@ function duplicateIndex(index: number): number {
 function runSearch(keyword: string, version: number): void {
   searching.value = true;
   searchError.value = '';
-  panelOpen.value = true;
   searchPlaces(keyword, props.scope)
     .then((list) => {
       if (version !== searchVersion.value) {
-        console.info('[PlacePicker] 丢弃过期的地点搜索响应', { keyword, version, latest: searchVersion.value });
         return;
       }
       items.value = list;
@@ -280,13 +207,11 @@ function runSearch(keyword: string, version: number): void {
     })
     .catch((error) => {
       if (version !== searchVersion.value) {
-        console.info('[PlacePicker] 丢弃过期的地点搜索错误', { keyword, version, latest: searchVersion.value });
         return;
       }
       items.value = [];
       resultsKeyword.value = '';
       searchError.value = toJourneyUiError(error).hint;
-      console.warn('[PlacePicker] 地点搜索失败', error);
     })
     .finally(() => {
       if (version === searchVersion.value) searching.value = false;
@@ -303,9 +228,8 @@ function scheduleSearch(immediate: boolean): void {
   if (keyword !== resultsKeyword.value) {
     items.value = [];
     resultsKeyword.value = '';
-    confirming.value = null;
   }
-  if (!keyword || selected.value) {
+  if ((!keyword && props.scope === 'CITY') || selected.value) {
     items.value = [];
     searching.value = false;
     return;
@@ -352,7 +276,7 @@ function onFocus(): void {
   if (blurTimer !== null) clearTimeout(blurTimer);
   blurTimer = null;
   panelOpen.value = true;
-  if (!selected.value && inputText.value.trim() && items.value.length === 0) {
+  if (!selected.value && items.value.length === 0 && !searching.value) {
     scheduleSearch(true);
   }
 }
@@ -362,7 +286,7 @@ function onBlur(): void {
   if (blurTimer !== null) clearTimeout(blurTimer);
   blurTimer = setTimeout(() => {
     blurTimer = null;
-    if (!confirming.value) panelOpen.value = false;
+    panelOpen.value = false;
   }, 220);
 }
 
@@ -371,20 +295,9 @@ function onConfirm(): void {
 }
 
 function onClearTap(): void {
-  inputText.value = '';
-  emit('update:modelValue', '');
-  if (selected.value) {
-    selected.value = null;
-  }
-  emit('clear');
-  items.value = [];
-  resultsKeyword.value = '';
-  confirming.value = null;
-  searchError.value = '';
-  searching.value = false;
-  searchVersion.value += 1;
-  searchDebouncer.cancel();
+  applySelection(null);
   panelOpen.value = true;
+  scheduleSearch(true);
   focusFlag.value = true;
   setTimeout(() => {
     focusFlag.value = false;
@@ -393,71 +306,15 @@ function onClearTap(): void {
 
 /* ---------------- 选择确认 ---------------- */
 
-function isConfirmable(place: PlaceCandidate): boolean {
-  const keyword = inputText.value.trim();
-  if (!keyword || resultsKeyword.value !== keyword) return false;
-  return items.value.some((item) => item.id === place.id);
-}
-
 function onCandidateTap(place: PlaceCandidate): void {
-  if (!isConfirmable(place)) {
-    // 旧关键词的候选不允许再进入确认流程
-    console.warn('[PlacePicker] 拒绝确认与当前关键词不匹配的旧候选', {
-      id: place.id,
-      name: place.name,
-      keyword: inputText.value.trim(),
-      resultsKeyword: resultsKeyword.value
-    });
-    return;
-  }
+  if (searching.value || !place.routingReady || resultsKeyword.value !== inputText.value.trim()
+      || !choices.value.some(item => item.id === place.id)) return;
   if (blurTimer !== null) clearTimeout(blurTimer);
   blurTimer = null;
-  confirming.value = place;
-}
-
-function cancelConfirm(): void {
-  confirming.value = null;
-}
-
-function confirmSelection(): void {
-  const place = confirming.value;
-  if (!place) return;
-  if (!isConfirmable(place)) {
-    console.warn('[PlacePicker] 拒绝确认与当前关键词不匹配的旧候选', {
-      id: place.id,
-      name: place.name,
-      keyword: inputText.value.trim(),
-      resultsKeyword: resultsKeyword.value
-    });
-    confirming.value = null;
-    return;
-  }
-  if (!place.routingReady) {
-    // 双重保护：待核实地点绝不允许进入已选状态
-    console.warn('[PlacePicker] 拒绝选择待核实地点', place.id, place.name);
-    confirming.value = null;
-    return;
-  }
-  selected.value = place;
-  inputText.value = place.name;
-  emit('update:modelValue', place.name);
-  emit('select', place);
-  confirming.value = null;
-  panelOpen.value = false;
-  items.value = [];
-  resultsKeyword.value = '';
-  searchError.value = '';
-  searchVersion.value += 1;
-  searchDebouncer.cancel();
+  applySelection(place);
   if (typeof uni.hideKeyboard === 'function') {
     uni.hideKeyboard();
   }
-  console.info('[PlacePicker] 已确认地点', {
-    id: place.id,
-    name: place.name,
-    scope: props.scope,
-    verificationStatus: place.verificationStatus
-  });
 }
 
 /* ---------------- 对外方法（交换起终点 / 校验定位 / 重置） ---------------- */
@@ -470,7 +327,6 @@ function applySelection(place: PlaceCandidate | null): void {
   items.value = [];
   resultsKeyword.value = '';
   panelOpen.value = false;
-  confirming.value = null;
   if (place) {
     selected.value = place;
     inputText.value = place.name;
@@ -501,40 +357,13 @@ function focus(): void {
 }
 
 onBeforeUnmount(() => {
+  searchVersion.value += 1;
   searchDebouncer.cancel();
   if (blurTimer !== null) clearTimeout(blurTimer);
 });
 
 defineExpose({ applySelection, reset, focus });
 
-/* ---------------- 展示辅助 ---------------- */
-
-const KIND_LABELS: Record<string, string> = {
-  CAMPUS: '校园地点',
-  GATE: '校门',
-  CITY: '城市目的地'
-};
-
-function kindLabel(place: PlaceCandidate): string {
-  return KIND_LABELS[place.kind] || place.kind;
-}
-
-function coordinateText(position: GeoPosition | null): string {
-  if (!position || position.longitude === null || position.latitude === null) return '坐标未提供';
-  return `${position.coordinateSystem} ${position.longitude.toFixed(5)},${position.latitude.toFixed(5)}`;
-}
-
-function positionBrief(place: PlaceCandidate): string {
-  const position = place.displayPosition;
-  if (!position) return '显示位置未提供';
-  return `点 ${position.pointId} · ${coordinateText(position)}`;
-}
-
-function routingPositionBrief(place: PlaceCandidate): string {
-  const position = place.routingPosition;
-  if (!position) return '未提供（该地点不可用于算路）';
-  return `点 ${position.pointId} · ${coordinateText(position)}`;
-}
 </script>
 
 <style>
@@ -546,50 +375,53 @@ function routingPositionBrief(place: PlaceCandidate): string {
   display: flex;
   align-items: center;
   gap: 10rpx;
-  margin-bottom: 12rpx;
+  margin-bottom: 10rpx;
 }
 
 .pp-tag {
   width: 34rpx;
   height: 34rpx;
-  border-radius: 10rpx;
+  border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
   color: #ffffff;
-  font-size: 21rpx;
+  font-size: 20rpx;
   font-weight: 700;
   line-height: 1;
   flex-shrink: 0;
 }
 
 .pp-tag-start {
-  background: #1f9d6b;
+  background: linear-gradient(180deg, #34c759, #248a3d);
+  box-shadow: 0 4rpx 10rpx rgba(40, 205, 65, 0.28);
 }
 
 .pp-tag-end {
-  background: #d64545;
+  background: linear-gradient(180deg, #ff453a, #d70015);
+  box-shadow: 0 4rpx 10rpx rgba(255, 59, 48, 0.28);
 }
 
 .pp-label-text {
-  font-size: 25rpx;
+  font-size: 24rpx;
   font-weight: 600;
-  color: #33404f;
+  color: #515154;
   line-height: 1.4;
 }
 
 .pp-required {
-  color: #d64545;
-  font-size: 24rpx;
+  color: #ff3b30;
+  font-size: 23rpx;
   line-height: 1;
 }
 
 .pp-scope {
   font-size: 19rpx;
-  color: #7c8a9c;
-  background: #eef2f7;
-  border-radius: 40rpx;
-  padding: 2rpx 12rpx;
+  font-weight: 600;
+  color: #6e6e73;
+  background: rgba(118, 118, 128, 0.12);
+  border-radius: 999rpx;
+  padding: 2rpx 14rpx;
   line-height: 1.5;
 }
 
@@ -597,10 +429,10 @@ function routingPositionBrief(place: PlaceCandidate): string {
   margin-left: auto;
   font-size: 19rpx;
   font-weight: 600;
-  color: #157347;
-  background: #e2f5ea;
-  border-radius: 40rpx;
-  padding: 2rpx 12rpx;
+  color: #16794b;
+  background: rgba(40, 205, 65, 0.16);
+  border-radius: 999rpx;
+  padding: 2rpx 14rpx;
   line-height: 1.5;
 }
 
@@ -612,31 +444,31 @@ function routingPositionBrief(place: PlaceCandidate): string {
 
 .pp-input {
   flex: 1;
-  height: 84rpx;
+  height: 82rpx;
   box-sizing: border-box;
-  padding: 0 70rpx 0 22rpx;
-  border: 2rpx solid #e2e8f0;
-  border-radius: 16rpx;
-  background: #ffffff;
-  color: #131a24;
-  font-size: 27rpx;
+  padding: 0 88rpx 0 22rpx;
+  border: 2rpx solid rgba(15, 23, 42, 0.08);
+  border-radius: 20rpx;
+  background: rgba(118, 118, 128, 0.08);
+  color: #1d1d1f;
+  font-size: 26rpx;
 }
 
 .place-picker-error .pp-input {
-  border-color: #e2a2a2;
-  background: #fffafa;
+  border-color: rgba(255, 59, 48, 0.55);
+  background: rgba(255, 59, 48, 0.06);
 }
 
 .pp-ph {
-  color: #a8b4c2;
+  color: #8e8e93;
 }
 
 .pp-clear {
   position: absolute;
-  right: 8rpx;
+  right: 0;
   top: 0;
   bottom: 0;
-  width: 60rpx;
+  width: 88rpx;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -644,7 +476,7 @@ function routingPositionBrief(place: PlaceCandidate): string {
 
 .pp-clear-text {
   font-size: 34rpx;
-  color: #9aa8b8;
+  color: #8e8e93;
   line-height: 1;
 }
 
@@ -652,64 +484,26 @@ function routingPositionBrief(place: PlaceCandidate): string {
   display: block;
   margin-top: 8rpx;
   font-size: 22rpx;
-  color: #c0392b;
-  line-height: 1.5;
-}
-
-.pp-selected-box {
-  margin-top: 12rpx;
-  padding: 16rpx 20rpx;
-  border-radius: 14rpx;
-  background: #f2f8ff;
-  border: 1rpx solid #d8e8f8;
-}
-
-.pp-selected-title-row {
-  display: flex;
-  align-items: center;
-  gap: 10rpx;
-}
-
-.pp-selected-name {
-  font-size: 26rpx;
-  font-weight: 600;
-  color: #17518c;
-  line-height: 1.4;
-}
-
-.pp-selected-kind {
-  font-size: 19rpx;
-  color: #17518c;
-  background: #e3f0fc;
-  padding: 1rpx 10rpx;
-  border-radius: 8rpx;
+  color: #d70015;
   line-height: 1.5;
 }
 
 .pp-selected-meta {
   display: block;
-  margin-top: 5rpx;
+  margin-top: 4rpx;
   font-size: 21rpx;
-  color: #5b6a7d;
+  color: #6e6e73;
   line-height: 1.5;
   word-break: break-all;
-}
-
-.pp-selected-warn {
-  display: block;
-  margin-top: 8rpx;
-  font-size: 21rpx;
-  color: #b45309;
-  line-height: 1.5;
 }
 
 /* ---------- 候选面板 ---------- */
 .pp-panel {
   margin-top: 12rpx;
-  border-radius: 16rpx;
-  background: #ffffff;
-  border: 1rpx solid #e6ecf3;
-  box-shadow: 0 8rpx 26rpx rgba(16, 32, 56, 0.08);
+  border-radius: 22rpx;
+  background: rgba(255, 255, 255, 0.96);
+  border: 1rpx solid rgba(15, 23, 42, 0.09);
+  box-shadow: 0 14rpx 36rpx rgba(15, 23, 42, 0.12);
   overflow: hidden;
 }
 
@@ -718,20 +512,20 @@ function routingPositionBrief(place: PlaceCandidate): string {
   align-items: center;
   justify-content: space-between;
   gap: 12rpx;
-  padding: 16rpx 20rpx;
-  background: #f7f9fc;
-  border-bottom: 1rpx solid #edf1f6;
+  padding: 16rpx 22rpx;
+  background: #f5f5f7;
+  border-bottom: 1rpx solid rgba(60, 60, 67, 0.10);
 }
 
 .pp-panel-title {
   font-size: 22rpx;
-  font-weight: 600;
-  color: #33404f;
+  font-weight: 700;
+  color: #1d1d1f;
 }
 
 .pp-panel-keyword {
   font-size: 21rpx;
-  color: #7c8a9c;
+  color: #8e8e93;
   max-width: 360rpx;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -742,27 +536,23 @@ function routingPositionBrief(place: PlaceCandidate): string {
   display: flex;
   align-items: center;
   gap: 14rpx;
-  padding: 34rpx 24rpx;
+  padding: 32rpx 24rpx;
   font-size: 22rpx;
-  color: #5b6a7d;
+  color: #6e6e73;
 }
 
 .pp-spinner {
   width: 28rpx;
   height: 28rpx;
-  border: 3rpx solid #d7e4f2;
-  border-top-color: #1d6fbf;
+  border: 3rpx solid rgba(0, 122, 255, 0.22);
+  border-top-color: #007aff;
   border-radius: 50%;
   animation: pp-rotate 0.8s linear infinite;
 }
 
 @keyframes pp-rotate {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
 }
 
 .pp-panel-error {
@@ -772,8 +562,8 @@ function routingPositionBrief(place: PlaceCandidate): string {
 .pp-error-title {
   display: block;
   font-size: 24rpx;
-  font-weight: 600;
-  color: #c0392b;
+  font-weight: 700;
+  color: #d70015;
   line-height: 1.5;
 }
 
@@ -781,7 +571,7 @@ function routingPositionBrief(place: PlaceCandidate): string {
   display: block;
   margin-top: 6rpx;
   font-size: 21rpx;
-  color: #7c8a9c;
+  color: #6e6e73;
   line-height: 1.6;
 }
 
@@ -789,21 +579,22 @@ function routingPositionBrief(place: PlaceCandidate): string {
   display: inline-flex;
   margin-top: 16rpx;
   padding: 8rpx 24rpx;
-  border-radius: 40rpx;
-  background: #eef5fc;
-  color: #17518c;
+  border-radius: 999rpx;
+  background: rgba(0, 122, 255, 0.12);
+  color: #007aff;
   font-size: 22rpx;
+  font-weight: 600;
   line-height: 1.5;
 }
 
 .pp-panel-empty {
-  padding: 28rpx 24rpx;
+  padding: 26rpx 24rpx;
 }
 
 .pp-empty-text {
   display: block;
   font-size: 23rpx;
-  color: #33404f;
+  color: #1d1d1f;
   line-height: 1.6;
 }
 
@@ -811,7 +602,7 @@ function routingPositionBrief(place: PlaceCandidate): string {
   display: block;
   margin-top: 6rpx;
   font-size: 21rpx;
-  color: #7c8a9c;
+  color: #8e8e93;
   line-height: 1.6;
 }
 
@@ -824,16 +615,12 @@ function routingPositionBrief(place: PlaceCandidate): string {
   display: flex;
   align-items: flex-start;
   gap: 14rpx;
-  padding: 18rpx 20rpx;
-  border-bottom: 1rpx solid #f0f3f7;
+  padding: 18rpx 22rpx;
+  border-bottom: 1rpx solid rgba(60, 60, 67, 0.08);
 }
 
 .pp-candidate:last-child {
   border-bottom: none;
-}
-
-.pp-candidate-disabled {
-  background: #fcfcfd;
 }
 
 .pp-candidate-main {
@@ -850,201 +637,104 @@ function routingPositionBrief(place: PlaceCandidate): string {
 
 .pp-candidate-name {
   font-size: 26rpx;
-  font-weight: 600;
-  color: #131a24;
+  font-weight: 700;
+  color: #1d1d1f;
   line-height: 1.4;
 }
 
 .pp-candidate-dup {
   font-size: 18rpx;
   font-weight: 600;
-  color: #9a5b00;
-  background: #fff3dd;
-  border-radius: 6rpx;
-  padding: 1rpx 8rpx;
-  line-height: 1.5;
-}
-
-.pp-candidate-kind {
-  font-size: 18rpx;
-  color: #5b6a7d;
-  background: #eef2f7;
-  border-radius: 6rpx;
-  padding: 1rpx 8rpx;
+  color: #995500;
+  background: rgba(255, 159, 10, 0.18);
+  border-radius: 999rpx;
+  padding: 2rpx 10rpx;
   line-height: 1.5;
 }
 
 .pp-candidate-meta {
   display: block;
-  margin-top: 6rpx;
+  margin-top: 5rpx;
   font-size: 20rpx;
-  color: #7c8a9c;
+  color: #8e8e93;
   line-height: 1.5;
   word-break: break-all;
 }
 
-.pp-candidate-reason {
-  display: block;
-  margin-top: 8rpx;
-  font-size: 20rpx;
-  color: #b45309;
-  line-height: 1.55;
-}
-
 .pp-candidate-action {
   flex-shrink: 0;
-  padding: 4rpx 14rpx;
-  border-radius: 40rpx;
-  background: #eef5fc;
-  color: #17518c;
-  font-size: 20rpx;
-  line-height: 1.6;
-}
-
-.pp-candidate-disabled .pp-candidate-action {
-  background: #f1f3f6;
-  color: #7c8a9c;
+  padding: 7rpx 20rpx;
+  border-radius: 999rpx;
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.96) 0%, rgba(235, 245, 255, 0.92) 100%);
+  border: 1rpx solid rgba(0, 122, 255, 0.25);
+  box-shadow: inset 0 1rpx 0 rgba(255, 255, 255, 0.95), 0 4rpx 10rpx rgba(0, 122, 255, 0.10);
+  color: #007aff;
+  font-size: 21rpx;
+  font-weight: 600;
+  line-height: 1.5;
 }
 
 .pp-panel-note {
   display: block;
-  padding: 14rpx 20rpx;
-  background: #fffaf0;
-  border-top: 1rpx solid #f6e7c8;
+  padding: 14rpx 22rpx;
+  background: rgba(255, 159, 10, 0.14);
+  border-top: 1rpx solid rgba(255, 159, 10, 0.28);
   font-size: 20rpx;
-  color: #9a5b00;
+  color: #995500;
   line-height: 1.6;
 }
 
-/* ---------- 确认层 ---------- */
-.pp-mask {
-  position: fixed;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  z-index: 900;
-  background: rgba(10, 20, 35, 0.55);
-  display: flex;
-  align-items: flex-end;
+/* ---------- Dark Mode ---------- */
+.place-picker.theme-dark .pp-label-text {
+  color: #d1d1d6;
 }
 
-.pp-sheet {
-  width: 100%;
-  max-height: 82vh;
-  background: #ffffff;
-  border-radius: 28rpx 28rpx 0 0;
-  padding: 0 0 calc(18rpx + env(safe-area-inset-bottom));
-  box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
+.place-picker.theme-dark .pp-scope {
+  color: #98989d;
+  background: rgba(255, 255, 255, 0.10);
 }
 
-.pp-sheet-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 28rpx 32rpx 16rpx;
-  border-bottom: 1rpx solid #eef2f7;
+.place-picker.theme-dark .pp-selected-badge {
+  color: #32d74b;
+  background: rgba(48, 209, 88, 0.18);
 }
 
-.pp-sheet-title {
-  font-size: 30rpx;
-  font-weight: 650;
-  color: #131a24;
+.place-picker.theme-dark .pp-input {
+  border-color: rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.08);
+  color: #f5f5f7;
 }
 
-.pp-sheet-close {
-  font-size: 40rpx;
-  color: #9aa8b8;
-  line-height: 1;
-  padding: 0 8rpx;
+.place-picker.theme-dark .pp-selected-meta {
+  color: #98989d;
 }
 
-.pp-sheet-body {
-  padding: 18rpx 32rpx 8rpx;
-  overflow-y: auto;
+.place-picker.theme-dark .pp-panel {
+  background: #1c1f26;
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow: 0 18rpx 44rpx rgba(0, 0, 0, 0.55);
 }
 
-.pp-row {
-  display: flex;
-  align-items: flex-start;
-  gap: 18rpx;
-  padding: 7rpx 0;
+.place-picker.theme-dark .pp-panel-head {
+  background: #252934;
+  border-bottom-color: rgba(255, 255, 255, 0.10);
 }
 
-.pp-k {
-  width: 120rpx;
-  flex-shrink: 0;
-  font-size: 22rpx;
-  color: #7c8a9c;
-  line-height: 1.6;
+.place-picker.theme-dark .pp-panel-title,
+.place-picker.theme-dark .pp-empty-text,
+.place-picker.theme-dark .pp-candidate-name {
+  color: #f5f5f7;
 }
 
-.pp-v {
-  flex: 1;
-  font-size: 22rpx;
-  color: #33404f;
-  line-height: 1.6;
-  word-break: break-all;
+.place-picker.theme-dark .pp-candidate {
+  border-bottom-color: rgba(255, 255, 255, 0.08);
 }
 
-.pp-dup-notice {
-  margin-top: 16rpx;
-  padding: 14rpx 18rpx;
-  border-radius: 12rpx;
-  background: #fffaf0;
-  border: 1rpx solid #f6e7c8;
-  font-size: 21rpx;
-  color: #9a5b00;
-  line-height: 1.6;
+.place-picker.theme-dark .pp-candidate-action {
+  background: linear-gradient(155deg, rgba(10, 132, 255, 0.30) 0%, rgba(10, 132, 255, 0.16) 100%);
+  border-color: rgba(64, 156, 255, 0.40);
+  color: #64b5ff;
+  box-shadow: inset 0 1rpx 0 rgba(255, 255, 255, 0.20);
 }
 
-.pp-block-box {
-  margin-top: 16rpx;
-  padding: 16rpx 18rpx;
-  border-radius: 12rpx;
-  background: #fff5f5;
-  border: 1rpx solid #f6d5d5;
-}
-
-.pp-block-text {
-  display: block;
-  font-size: 21rpx;
-  color: #8a4a42;
-  line-height: 1.65;
-}
-
-.pp-sheet-actions {
-  display: flex;
-  gap: 16rpx;
-  padding: 18rpx 32rpx 8rpx;
-}
-
-.pp-btn {
-  flex: 1;
-  height: 84rpx;
-  line-height: 84rpx;
-  margin: 0;
-  padding: 0;
-  border: none;
-  border-radius: 16rpx;
-  font-size: 27rpx;
-  font-weight: 600;
-  text-align: center;
-}
-
-.pp-btn::after {
-  border: none;
-}
-
-.pp-btn-cancel {
-  background: #eef2f7;
-  color: #5b6a7d;
-}
-
-.pp-btn-ok {
-  background: linear-gradient(180deg, #2b8ce0, #1d6fbf);
-  color: #ffffff;
-}
 </style>

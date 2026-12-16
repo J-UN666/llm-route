@@ -1,7 +1,10 @@
 <template>
   <view
     class="journey-card"
-    :class="{ 'journey-card-selected': selected }"
+    aria-role="button"
+    :aria-pressed="selected"
+    :aria-label="cardLabel"
+    :class="{ 'journey-card-selected': selected, 'theme-dark': dark }"
     :data-plan-id="plan.planId"
     hover-class="journey-card-hover"
     :hover-stay-time="60"
@@ -9,7 +12,7 @@
   >
     <view class="jc-head">
       <view class="jc-head-main">
-        <text class="jc-index">方案 {{ index + 1 }}</text>
+        <text class="jc-index">{{ plan.label || '方案 ' + (index + 1) }}</text>
         <text v-if="selected" class="jc-badge">当前方案</text>
       </view>
       <text class="jc-gate">出校点 {{ gateText }}</text>
@@ -45,10 +48,9 @@
       </view>
     </view>
 
-    <view class="jc-foot">
-      <text class="jc-foot-line">来源 {{ sourcesText }}</text>
+    <view v-if="plan.label && plan.totalDistanceMeters != null" class="jc-tap-hint">
+      <text class="jc-tap-hint-text">全程 {{ formatWalkingValue(plan.totalDistanceMeters) }}{{ waitText }}</text>
     </view>
-
     <view v-if="!selected" class="jc-tap-hint">
       <text class="jc-tap-hint-text">点击切换到此方案</text>
     </view>
@@ -65,23 +67,25 @@ import {
   formatCostValue,
   formatDurationMinutes,
   formatGateName,
-  formatPlanSources,
   formatTransferValue,
   formatWalkingValue,
   isCrossDayArrival
 } from '@/services/journey-format';
 
 interface JourneyCardProps {
-  /** 后端返回的实际候选方案，按 排序后的数组顺序展示。 */
+  /** 后端返回的实际候选方案，按排序后的数组顺序展示。 */
   plan: JourneyPlan;
   /** 在本次候选数组中的下标，仅用于“方案 N”标题。 */
   index: number;
   /** 是否为页面当前选中的方案。 */
   selected?: boolean;
+  /** 是否使用深色模式。 */
+  dark?: boolean;
 }
 
 const props = withDefaults(defineProps<JourneyCardProps>(), {
-  selected: false
+  selected: false,
+  dark: false
 });
 
 const emit = defineEmits<{
@@ -95,8 +99,17 @@ const crossDay = computed(() => isCrossDayArrival(props.plan.arrivalTime, props.
 const walkingText = computed(() => formatWalkingValue(props.plan.totalWalkingMeters));
 const transferText = computed(() => formatTransferValue(props.plan.transferCount));
 const costText = computed(() => formatCostValue(props.plan.costYuan));
+const waitText = computed(() => {
+  const wait = props.plan.segments.find(s => s.mode === 'TAXI_WAIT');
+  return wait?.durationSeconds ? ' · 含等车' + formatDurationMinutes(wait.durationSeconds) : '';
+});
 const gateText = computed(() => formatGateName(props.plan));
-const sourcesText = computed(() => formatPlanSources(props.plan.sources));
+
+const cardLabel = computed(() => [
+  props.plan.label || '方案' + (props.index + 1), props.selected ? '当前方案' : '点击切换', gateText.value,
+  durationText.value, '预计到达' + arrivalText.value, '步行' + walkingText.value,
+  transferText.value, '费用' + costText.value
+].join('，'));
 
 function onSelect(): void {
   emit('select', props.plan.planId);
@@ -106,18 +119,19 @@ function onSelect(): void {
 <style scoped>
 .journey-card {
   position: relative;
-  margin-top: 20rpx;
-  padding: 22rpx 24rpx 18rpx;
-  border-radius: 18rpx;
-  border: 2rpx solid #e6ecf3;
-  background: linear-gradient(180deg, #f7fbff 0%, #ffffff 62%);
-  box-shadow: 0 4rpx 14rpx rgba(16, 54, 92, 0.05);
+  overflow: hidden;
+  margin-top: 18rpx;
+  padding: 24rpx 24rpx 20rpx;
+  border-radius: 28rpx;
+  border: 2rpx solid rgba(15, 23, 42, 0.07);
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 6rpx 20rpx rgba(15, 23, 42, 0.05);
 }
 
 .journey-card-selected {
-  border-color: #1d6fbf;
-  background: linear-gradient(180deg, #eef7ff 0%, #ffffff 58%);
-  box-shadow: 0 8rpx 24rpx rgba(29, 111, 191, 0.16);
+  border-color: rgba(0, 122, 255, 0.52);
+  background: linear-gradient(165deg, rgba(0, 122, 255, 0.08) 0%, #ffffff 68%);
+  box-shadow: 0 12rpx 28rpx rgba(0, 122, 255, 0.14);
 }
 
 .journey-card-hover {
@@ -126,7 +140,7 @@ function onSelect(): void {
 
 .jc-head {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 12rpx;
 }
@@ -134,153 +148,188 @@ function onSelect(): void {
 .jc-head-main {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
   gap: 10rpx;
 }
 
 .jc-index {
-  font-size: 28rpx;
+  font-size: 27rpx;
   font-weight: 700;
-  color: #131a24;
-  line-height: 1.3;
+  color: #1d1d1f;
 }
 
 .jc-badge {
-  padding: 3rpx 14rpx;
+  padding: 4rpx 14rpx;
   border-radius: 999rpx;
-  border: 1rpx solid #c7ddf6;
-  background: #e2efff;
-  color: #17518c;
-  font-size: 18rpx;
+  font-size: 20rpx;
   font-weight: 600;
-  line-height: 1.5;
+  color: #ffffff;
+  background: linear-gradient(180deg, #1086ff 0%, #0071e3 100%);
 }
 
 .jc-gate {
-  flex-shrink: 0;
-  max-width: 46%;
-  padding: 4rpx 12rpx;
-  border-radius: 8rpx;
-  background: #f0f5fb;
-  color: #5b6b7d;
-  font-size: 20rpx;
-  line-height: 1.4;
+  font-size: 22rpx;
+  font-weight: 600;
+  color: #6e6e73;
+  background: rgba(118, 118, 128, 0.10);
+  padding: 4rpx 14rpx;
+  border-radius: 999rpx;
 }
 
 .jc-hero {
-  display: flex;
-  align-items: stretch;
   margin-top: 18rpx;
-  padding: 16rpx 18rpx;
-  border-radius: 14rpx;
-  border: 1rpx solid #e3edf8;
-  background: #f4f8fd;
+  padding: 18rpx 20rpx;
+  border-radius: 20rpx;
+  background: #f5f5f7;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
 }
 
 .jc-hero-item {
   flex: 1;
-  min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 6rpx;
+  gap: 4rpx;
 }
 
 .jc-hero-divider {
-  width: 1rpx;
+  width: 2rpx;
+  height: 52rpx;
   margin: 0 18rpx;
-  background: #dbe6f3;
+  background: rgba(60, 60, 67, 0.12);
 }
 
 .jc-hero-label {
-  font-size: 19rpx;
-  color: #7c8a9c;
-  line-height: 1.4;
+  font-size: 21rpx;
+  color: #8e8e93;
+  font-weight: 500;
 }
 
 .jc-hero-value {
-  color: #17518c;
-  font-size: 34rpx;
+  font-size: 38rpx;
   font-weight: 700;
-  line-height: 1.25;
+  color: #1d1d1f;
+  line-height: 1.2;
 }
 
-.jc-hero-value-arrival {
-  color: #131a24;
-  font-size: 28rpx;
+.journey-card-selected .jc-hero-value {
+  color: #007aff;
 }
 
 .jc-hero-arrival {
   display: flex;
-  align-items: center;
-  flex-wrap: wrap;
+  align-items: baseline;
   gap: 8rpx;
 }
 
+.jc-hero-value-arrival {
+  font-size: 34rpx;
+  color: #1d1d1f !important;
+}
+
 .jc-cross-day {
-  padding: 2rpx 8rpx;
-  border-radius: 6rpx;
-  background: #fff4e0;
-  color: #9a5b00;
-  font-size: 17rpx;
-  line-height: 1.5;
+  padding: 2rpx 10rpx;
+  border-radius: 999rpx;
+  font-size: 19rpx;
+  font-weight: 600;
+  color: #995500;
+  background: rgba(255, 159, 10, 0.18);
 }
 
 .jc-metrics {
+  margin-top: 16rpx;
   display: flex;
   gap: 10rpx;
-  margin-top: 14rpx;
 }
 
 .jc-metric {
   flex: 1;
-  min-width: 0;
+  padding: 12rpx 14rpx;
+  border-radius: 16rpx;
+  background: rgba(118, 118, 128, 0.08);
   display: flex;
   flex-direction: column;
   gap: 4rpx;
-  padding: 12rpx 14rpx;
-  border-radius: 12rpx;
-  border: 1rpx solid #e9eff6;
-  background: #ffffff;
 }
 
 .jc-metric-label {
-  font-size: 18rpx;
-  color: #7c8a9c;
-  line-height: 1.4;
+  font-size: 20rpx;
+  color: #8e8e93;
 }
 
 .jc-metric-value {
-  color: #1b2a3a;
-  font-size: 23rpx;
+  font-size: 24rpx;
   font-weight: 600;
-  line-height: 1.35;
-  word-break: break-all;
-}
-
-.jc-foot {
-  display: flex;
-  flex-direction: column;
-  gap: 4rpx;
-  margin-top: 14rpx;
-  padding-top: 12rpx;
-  border-top: 1rpx dashed #e2e9f2;
-}
-
-.jc-foot-line {
-  color: #8a97a7;
-  font-size: 18rpx;
-  line-height: 1.5;
-  word-break: break-all;
+  color: #1d1d1f;
 }
 
 .jc-tap-hint {
-  margin-top: 8rpx;
-  text-align: right;
+  margin-top: 10rpx;
+  padding-top: 10rpx;
+  border-top: 1rpx solid rgba(60, 60, 67, 0.09);
+  text-align: center;
 }
 
 .jc-tap-hint-text {
-  color: #1d6fbf;
-  font-size: 18rpx;
-  line-height: 1.5;
+  font-size: 22rpx;
+  font-weight: 600;
+  color: #007aff;
+}
+
+/* ---------- Dark Mode ---------- */
+.journey-card.theme-dark {
+  border-color: rgba(255, 255, 255, 0.10);
+  background: #222630;
+  box-shadow: 0 8rpx 24rpx rgba(0, 0, 0, 0.34);
+}
+
+.journey-card.theme-dark.journey-card-selected {
+  border-color: rgba(64, 156, 255, 0.65);
+  background: linear-gradient(165deg, rgba(10, 132, 255, 0.20) 0%, #222630 68%);
+  box-shadow: 0 12rpx 30rpx rgba(0, 0, 0, 0.45);
+}
+
+.journey-card.theme-dark .jc-index,
+.journey-card.theme-dark .jc-hero-value,
+.journey-card.theme-dark .jc-metric-value {
+  color: #f5f5f7;
+}
+
+.journey-card.theme-dark.journey-card-selected .jc-hero-value {
+  color: #409cff;
+}
+
+.journey-card.theme-dark .jc-hero-value-arrival {
+  color: #f5f5f7 !important;
+}
+
+.journey-card.theme-dark .jc-gate {
+  color: #d1d1d6;
+  background: rgba(255, 255, 255, 0.10);
+}
+
+.journey-card.theme-dark .jc-hero {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.journey-card.theme-dark .jc-hero-divider {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.journey-card.theme-dark .jc-metric {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.journey-card.theme-dark .jc-hero-label,
+.journey-card.theme-dark .jc-metric-label {
+  color: #98989d;
+}
+
+.journey-card.theme-dark .jc-tap-hint {
+  border-top-color: rgba(255, 255, 255, 0.10);
+}
+
+.journey-card.theme-dark .jc-tap-hint-text {
+  color: #409cff;
 }
 </style>

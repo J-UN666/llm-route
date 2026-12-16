@@ -1,0 +1,322 @@
+{
+  "requestId": "offline-example",
+  "status": "SUCCEEDED",
+  "plans": [
+    {
+      "planId": "offline-example-1",
+      "originId": "osm_way_1098786977",
+      "destinationId": "C01",
+      "gateId": "campus_gate_east",
+      "gateExitPoint": {
+        "pointId": "osm_node_13469658219",
+        "name": "东门",
+        "longitude": 103.9912939,
+        "latitude": 30.7716985,
+        "coordinateSystem": "WGS84",
+        "positionRole": "gate_exit"
+      },
+      "departureTime": null,
+      "cityDepartureTime": null,
+      "providerDepartureTime": null,
+      "roundingWaitSeconds": 0,
+      "arrivalTime": null,
+      "totalDurationSeconds": 3064,
+      "totalWalkingMeters": 1529.07,
+      "transferCount": 0,
+      "costYuan": 5,
+      "segments": [
+        {
+          "sequence": 1,
+          "mode": "CAMPUS_WALK",
+          "description": "从西南交通大学犀浦校区图书馆步行至东门出校点",
+          "fromPoint": {
+            "pointId": "osm_node_5167087319",
+            "name": "西南交通大学犀浦校区图书馆",
+            "longitude": 103.9832456,
+            "latitude": 30.7693165,
+            "coordinateSystem": "WGS84",
+            "positionRole": "building_external_access_point"
+          },
+          "toPoint": {
+            "pointId": "osm_node_13469658219",
+            "name": "东门",
+            "longitude": 103.9912939,
+            "latitude": 30.7716985,
+            "coordinateSystem": "WGS84",
+            "positionRole": "gate_exit"
+          },
+          "lineId": null,
+          "lineName": null,
+          "direction": null,
+          "boardingStation": null,
+          "alightingStation": null,
+          "distanceMeters": 879.07,
+          "durationSeconds": 664,
+          "geometry": {
+            "type": "LineString",
+            "coordinates": [
+              [103.9832456, 30.7693165],
+              [103.9832971, 30.769491],
+              [103.9833848, 30.7694767],
+              [103.9835395, 30.7693849],
+              [103.9836577, 30.769401],
+              [103.983759, 30.7694388],
+              [103.9839062, 30.7694937],
+              [103.9841432, 30.7695821],
+              [103.984258, 30.7696249],
+              [103.9843054, 30.769545],
+              [103.9845872, 30.769647],
+              [103.9850054, 30.7697887],
+              [103.9850651, 30.7697777],
+              [103.9855663, 30.769961],
+              [103.9857114, 30.7700141],
+              [103.9867517, 30.7703945],
+              [103.9868542, 30.7701859],
+              [103.9868982, 30.770099],
+              [103.9887397, 30.7707785],
+              [103.9889297, 30.7707686],
+              [103.9891335, 30.770842],
+              [103.9892624, 30.7709646],
+              [103.9912093, 30.7716785],
+              [103.9912939, 30.7716985]
+            ],
+            "coordinateSystem": "WGS84"
+          },
+          "coordinateSystem": "WGS84"
+        },
+        {
+          "sequence": 2,
+          "mode": "WALK",
+          "description": "步行（示例上车点）",
+          "fromPoint": null,
+          "toPoint": {
+            "pointId": null,
+            "name": "示例上车点",
+            "longitude": null,
+            "latitude": null,
+            "coordinateSystem": null,
+            "positionRole": null
+          },
+          "lineId": null,
+          "lineName": null,
+          "direction": null,
+          "boardingStation": null,
+          "alightingStation": "示例上车点",
+          "distanceMeters": 650.0,
+          "durationSeconds": 650,
+          "geometry": null,
+          "coordinateSystem": null
+        },
+        {
+          "sequence": 3,
+          "mode": "METRO",
+          "description": "乘坐示例地铁 A：示例上车点 → 示例下车点",
+          "fromPoint": {
+            "pointId": null,
+            "name": "示例上车点",
+            "longitude": null,
+            "latitude": null,
+            "coordinateSystem": null,
+            "positionRole": null
+          },
+          "toPoint": {
+            "pointId": null,
+            "name": "示例下车点",
+            "longitude": null,
+            "latitude": null,
+            "coordinateSystem": null,
+            "positionRole": null
+          },
+          "lineId": "示例地铁 A",
+          "lineName": "示例地铁 A",
+          "direction": null,
+          "boardingStation": "示例上车点",
+          "alightingStation": "示例下车点",
+          "distanceMeters": null,
+          "durationSeconds": 1750,
+          "geometry": null,
+          "coordinateSystem": null
+        }
+      ],
+      "queriedAt": null,
+      "campusDataVersion": "places=2026-12-01.2;connectors=2026-12-01.2",
+      "destinationPoint": {
+        "pointId": "osm_way_1395271422",
+        "name": "天府广场",
+        "longitude": 104.063299,
+        "latitude": 30.659841,
+        "coordinateSystem": "WGS84",
+        "positionRole": "destination_point"
+      },
+      "originPoint": {
+        "pointId": "osm_node_5167087319",
+        "name": "西南交通大学犀浦校区图书馆",
+        "longitude": 103.9832456,
+        "latitude": 30.7693165,
+        "coordinateSystem": "WGS84",
+        "positionRole": "building_external_access_point"
+      }
+    },
+    {
+      "planId": "offline-example-2",
+      "originId": "osm_way_1098786977",
+      "destinationId": "C01",
+      "gateId": "campus_gate_east",
+      "gateExitPoint": {
+        "pointId": "osm_node_13469658219",
+        "name": "东门",
+        "longitude": 103.9912939,
+        "latitude": 30.7716985,
+        "coordinateSystem": "WGS84",
+        "positionRole": "gate_exit"
+      },
+      "departureTime": null,
+      "cityDepartureTime": null,
+      "providerDepartureTime": null,
+      "roundingWaitSeconds": 0,
+      "arrivalTime": null,
+      "totalDurationSeconds": 3964,
+      "totalWalkingMeters": 1229.07,
+      "transferCount": 0,
+      "costYuan": 2,
+      "segments": [
+        {
+          "sequence": 1,
+          "mode": "CAMPUS_WALK",
+          "description": "从西南交通大学犀浦校区图书馆步行至东门出校点",
+          "fromPoint": {
+            "pointId": "osm_node_5167087319",
+            "name": "西南交通大学犀浦校区图书馆",
+            "longitude": 103.9832456,
+            "latitude": 30.7693165,
+            "coordinateSystem": "WGS84",
+            "positionRole": "building_external_access_point"
+          },
+          "toPoint": {
+            "pointId": "osm_node_13469658219",
+            "name": "东门",
+            "longitude": 103.9912939,
+            "latitude": 30.7716985,
+            "coordinateSystem": "WGS84",
+            "positionRole": "gate_exit"
+          },
+          "lineId": null,
+          "lineName": null,
+          "direction": null,
+          "boardingStation": null,
+          "alightingStation": null,
+          "distanceMeters": 879.07,
+          "durationSeconds": 664,
+          "geometry": {
+            "type": "LineString",
+            "coordinates": [
+              [103.9832456, 30.7693165],
+              [103.9832971, 30.769491],
+              [103.9833848, 30.7694767],
+              [103.9835395, 30.7693849],
+              [103.9836577, 30.769401],
+              [103.983759, 30.7694388],
+              [103.9839062, 30.7694937],
+              [103.9841432, 30.7695821],
+              [103.984258, 30.7696249],
+              [103.9843054, 30.769545],
+              [103.9845872, 30.769647],
+              [103.9850054, 30.7697887],
+              [103.9850651, 30.7697777],
+              [103.9855663, 30.769961],
+              [103.9857114, 30.7700141],
+              [103.9867517, 30.7703945],
+              [103.9868542, 30.7701859],
+              [103.9868982, 30.770099],
+              [103.9887397, 30.7707785],
+              [103.9889297, 30.7707686],
+              [103.9891335, 30.770842],
+              [103.9892624, 30.7709646],
+              [103.9912093, 30.7716785],
+              [103.9912939, 30.7716985]
+            ],
+            "coordinateSystem": "WGS84"
+          },
+          "coordinateSystem": "WGS84"
+        },
+        {
+          "sequence": 2,
+          "mode": "WALK",
+          "description": "步行（示例上车点）",
+          "fromPoint": null,
+          "toPoint": {
+            "pointId": null,
+            "name": "示例上车点",
+            "longitude": null,
+            "latitude": null,
+            "coordinateSystem": null,
+            "positionRole": null
+          },
+          "lineId": null,
+          "lineName": null,
+          "direction": null,
+          "boardingStation": null,
+          "alightingStation": "示例上车点",
+          "distanceMeters": 350.0,
+          "durationSeconds": 350,
+          "geometry": null,
+          "coordinateSystem": null
+        },
+        {
+          "sequence": 3,
+          "mode": "BUS",
+          "description": "乘坐示例公交 B：示例上车点 → 示例下车点",
+          "fromPoint": {
+            "pointId": null,
+            "name": "示例上车点",
+            "longitude": null,
+            "latitude": null,
+            "coordinateSystem": null,
+            "positionRole": null
+          },
+          "toPoint": {
+            "pointId": null,
+            "name": "示例下车点",
+            "longitude": null,
+            "latitude": null,
+            "coordinateSystem": null,
+            "positionRole": null
+          },
+          "lineId": "示例公交 B",
+          "lineName": "示例公交 B",
+          "direction": null,
+          "boardingStation": "示例上车点",
+          "alightingStation": "示例下车点",
+          "distanceMeters": null,
+          "durationSeconds": 2950,
+          "geometry": null,
+          "coordinateSystem": null
+        }
+      ],
+      "queriedAt": null,
+      "campusDataVersion": "places=2026-12-01.2;connectors=2026-12-01.2",
+      "destinationPoint": {
+        "pointId": "osm_way_1395271422",
+        "name": "天府广场",
+        "longitude": 104.063299,
+        "latitude": 30.659841,
+        "coordinateSystem": "WGS84",
+        "positionRole": "destination_point"
+      },
+      "originPoint": {
+        "pointId": "osm_node_5167087319",
+        "name": "西南交通大学犀浦校区图书馆",
+        "longitude": 103.9832456,
+        "latitude": 30.7693165,
+        "coordinateSystem": "WGS84",
+        "positionRole": "building_external_access_point"
+      }
+    }
+  ],
+  "queriedAt": null,
+  "campusDataVersion": "places=2026-12-01.2;connectors=2026-12-01.2",
+  "provider": "DEMO",
+  "warnings": [
+    "城市公交和地铁为固定示例，供体验路线卡片、分段和地图。"
+  ]
+}

@@ -11,7 +11,7 @@
 方法：
   1. 在 OSM WGS84 路网上做 Dijkstra 最短路；排除 walk_permission=prohibited 与
      crosses_campus_boundary 的边（校园接驳止于校门出校点，不进入城市道路）。
-  2. 为图书馆、天佑斋1号楼的楼外接入点计算到应用地图中所有校门的步行路径。
+  2. 为各起点的楼外接入点计算到应用地图中所有校门的步行路径。
   3. 连续且同一 OSM way 的边合并为一个 segment，按顺序保存说明、米数、估算秒数、
      通行状态与 WGS84 几何；总米数/总秒数由 segment 加总，供验收核对。
   4. 估算速度 1.33 m/s（约 4.8 km/h），每段秒数向上取整，总秒数=各段之和。
@@ -33,7 +33,7 @@ NODES_PATH = CLEANED_DIR / "graph_nodes_candidates.json"
 EDGES_PATH = CLEANED_DIR / "graph_edges_candidates.json"
 OUTPUT_PATH = REPO_ROOT / "backend" / "src" / "main" / "resources" / "data" / "campus-connectors.json"
 
-DATA_VERSION = "2026-12-01.2"
+DATA_VERSION = "2026-12-14.1"
 TRIAL_SOURCE_REF = "PROJECT_ALL_GATES_TRIAL_2026_11_20"
 GATE_ROUTING_BASIS = "步行出校纳入路线规划。"
 CAMPUS_WEB_PATH = REPO_ROOT / "web" / "data" / "campus.json"
@@ -67,6 +67,7 @@ WEST_TURNSTILE_ROAD_EDGE = "osm_edge_413859296_16"
 WEST_TURNSTILE_SOURCE_REF = "USER_WEST_TURNSTILE_2026_12_01"
 
 GATE_KEYS = {
+    EAST_GATE_ID: "east",
     "osm_node_2178309445": "south",
     "osm_node_2178323767": "northwest",
     "osm_node_8386702126": "wind_tunnel",
@@ -414,6 +415,14 @@ def approved_demo_connector(nodes, edges_on_path, connector_id, origin_id, origi
     return connector
 
 
+TRIAL_ORIGINS = {
+    "osm_way_207570532": ("gym", "体育馆"),
+    "swjtu_org_99": ("admin", "综合楼"),
+    "osm_way_413859292": ("canteen4", "四食堂(馨园)"),
+    "osm_way_413859294": ("civil", "土木工程实验教学中心"),
+}
+
+
 def trial_connector(nodes, path, origin, gate):
     origin_key, origin_id, origin_name, origin_node = origin
     gate_id, gate_name = gate["id"], gate["n"]
@@ -428,6 +437,9 @@ def trial_connector(nodes, path, origin, gate):
     if gate_id == "campus_gate_west":
         basis.append("2026-11-20 高德步行规划至交大兴业北街站 D2 口，项目出校路网点出发约 377 米，西门展示点出发约 316 米。")
         refs.extend(["https://www.amap.com/place/BX10030840", "https://lbs.amap.com/api/webservice/guide/api/direction/"])
+    if origin_id in TRIAL_ORIGINS:
+        refs.append("AMAP_WALKING_2026_12_14")
+        basis.append("起点为高德步行轨迹与 OSM 路网交叉核对的楼外道路，详见 application-places.json。")
     turnstile = gate_id == WEST_TURNSTILE_ID
     if turnstile:
         basis.append("用户确认可步行出校；按菁华路垂足建立校内接驳。")
@@ -448,7 +460,8 @@ def trial_connector(nodes, path, origin, gate):
         "verificationStatus": "PROJECT_ASSUMED_OPEN",
         "verificationMethod": "OSM 步行路网和菁华路垂直接驳估算" if turnstile else "OSM 步行路网估算",
         "verificationBasis": basis,
-        "missingEvidence": [] if turnstile else ["实际人行通行与开放时段"],
+        "missingEvidence": ([] if turnstile else ["实际人行通行与开放时段"])
+                           + (["楼外接入点现场通行"] if origin_id in TRIAL_ORIGINS else []),
         "accessRules": {
             "direction": "OUTBOUND",
             "pedestrianAccess": "PERMITTED" if turnstile else "ASSUMED_OPEN",
@@ -566,13 +579,26 @@ def main():
         ("library", LIBRARY_ORIGIN_ID, LIBRARY_ORIGIN_NAME, LIBRARY_ACCESS_NODE),
         ("dorm1", DORM1_ORIGIN_ID, DORM1_ORIGIN_NAME, DORM1_ACCESS_NODE),
     ]
+    places = load_json(OUTPUT_PATH.with_name("application-places.json"))["places"]
+    access = {place["id"]: place["routingPosition"] for place in places
+              if place["kind"] == "CAMPUS" and place.get("routingPosition")}
+    for place_id, (key, name) in TRIAL_ORIGINS.items():
+        origins.append((key, place_id, name, access[place_id]["pointId"]))
+    if set(access) != {origin[1] for origin in origins}:
+        raise RuntimeError("可算路起点与接驳起点不一致")
+    for _, place_id, _, node_id in origins:
+        point = access[place_id]
+        if (point["pointId"] != node_id or point["coordinateSystem"] != "WGS84"
+                or any(point[k] != nodes[node_id][k] for k in ("longitude", "latitude"))):
+            raise RuntimeError(f"{place_id} 的接入点与路网不一致")
     gates = load_json(CAMPUS_WEB_PATH)["gates"]
     connectors = [library_connector, dorm1_connector]
     for origin in origins:
         for gate in gates:
-            if gate["id"] not in (EAST_GATE_ID, WEST_TURNSTILE_ID):
-                _, path = shortest_path(adjacency, nodes, origin[3], gate.get("routeNodeId", gate["id"]))
-                connectors.append(trial_connector(nodes, path, origin, gate))
+            if gate["id"] == WEST_TURNSTILE_ID or (gate["id"] == EAST_GATE_ID and origin[1] not in TRIAL_ORIGINS):
+                continue
+            _, path = shortest_path(adjacency, nodes, origin[3], gate.get("routeNodeId", gate["id"]))
+            connectors.append(trial_connector(nodes, path, origin, gate))
     turnstile = next(gate for gate in gates if gate["id"] == WEST_TURNSTILE_ID)
     for origin in origins:
         _, path = shortest_path(adjacency, nodes, origin[3], WEST_TURNSTILE_ROAD_NODE)
@@ -582,7 +608,7 @@ def main():
 
     payload = {
         "dataVersion": DATA_VERSION,
-        "description": f"图书馆和天佑斋1号楼至六个出校点的步行接驳，耗时按 {WALKING_SPEED_MPS} m/s 估算。",
+        "description": f"{len(origins)} 个楼外起点至 {len(gates)} 个出校点的步行接驳，耗时按 {WALKING_SPEED_MPS} m/s 估算。",
         "connectors": connectors,
     }
     OUTPUT_PATH.parent.mkdir(parents=True, exist_ok=True)

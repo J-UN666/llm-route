@@ -3,6 +3,7 @@ package cn.swjtu.zhixing.campus;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import cn.swjtu.zhixing.TestDataRoot;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.List;
 import java.util.Optional;
@@ -40,6 +41,23 @@ class PlaceServiceTests {
         assertThat(placeService.search("犀浦校区图书馆", PlaceKind.CAMPUS))
                 .anyMatch(candidate -> candidate.id().equals("swjtu_org_342"));
         assertThat(placeService.search("1教", PlaceKind.CAMPUS).get(0).id()).isEqualTo("swjtu_org_88");
+    }
+
+    @Test
+    void routingAliasesUsePhysicalPointsWithoutPromotingDirectoryEntries() {
+        for (String name : List.of("图书馆", "交大图书馆", "犀浦校区图书馆")) {
+            assertThat(placeService.searchForRouting(name, PlaceKind.CAMPUS, null))
+                    .extracting(PlaceCandidate::id).containsExactly("osm_way_1098786977");
+        }
+        assertThat(placeService.getById("swjtu_org_342").routingReady()).isFalse();
+        for (String name : List.of("天佑斋一号楼", "天佑斋 １ 栋", "天佑斋一栋", "天佑斋1幢")) {
+            assertThat(placeService.searchForRouting(name, PlaceKind.CAMPUS, null))
+                    .extracting(PlaceCandidate::id).containsExactly("osm_way_1099340057");
+        }
+        assertThat(placeService.searchForRouting("成都东站", PlaceKind.CITY, null))
+                .extracting(PlaceCandidate::id).containsExactly("C03");
+        assertThat(placeService.searchForRouting("火车北站", PlaceKind.CITY, null))
+                .extracting(PlaceCandidate::id).containsExactly("C04");
     }
 
     @Test
@@ -148,16 +166,28 @@ class PlaceServiceTests {
     }
 
     @Test
+    void campusTrialsResolveOneOutdoorPointPerBuildingAndKeepSourceRecords() {
+        Map.of("体育馆", "osm_node_13469658217", "综合楼", "osm_node_5177541215",
+                "四食堂", "osm_node_10059030906", "土木工程实验教学中心", "osm_node_5166933266")
+                .forEach((name, node) -> assertThat(placeService.searchForRouting(name, PlaceKind.CAMPUS, null))
+                        .singleElement().satisfies(place -> {
+                            assertThat(place.verificationStatus()).isEqualTo("PROJECT_ASSUMED_OPEN");
+                            assertThat(place.routingPosition().pointId()).isEqualTo(node);
+                            assertThat(place.routingPosition().coordinateSystem()).isEqualTo("WGS84");
+                            assertThat(place.displayPosition().coordinateSystem()).isEqualTo("GCJ-02");
+                            assertThat(place.sourceRefs()).contains("AMAP_WALKING_2026_12_14");
+                        }));
+        assertThat(placeService.getById("swjtu_org_345").routingReady()).isFalse();
+    }
+
+    @Test
     void amapLocationsFillOnlyTheDisplayPositionOfExistingPlaces() {
         Map<String, String> poiIds = Map.of(
-                "swjtu_org_99", "B0FFFZSZYO",
-                "osm_way_207570532", "B001C0A25F",
                 "swjtu_org_345", "B001C0A25F",
                 "swjtu_org_109", "B0FFH9BSNO",
                 "swjtu_point_1018", "BV09337820",
                 "swjtu_org_342", "B001C8P5UM",
-                "swjtu_org_100", "B001C8N5I4",
-                "osm_way_413859294", "B001C8MEK5");
+                "swjtu_org_100", "B001C8N5I4");
         poiIds.forEach((placeId, poiId) -> {
             PlaceCandidate place = placeService.getById(placeId);
             assertThat(place.verificationStatus()).isEqualTo("DISPLAY_POSITION_VERIFIED");

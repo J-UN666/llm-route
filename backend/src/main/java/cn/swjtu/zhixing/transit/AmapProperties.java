@@ -9,6 +9,8 @@ import org.springframework.validation.annotation.Validated;
 @ConfigurationProperties(prefix = "amap")
 public class AmapProperties {
     private String webServiceKey = "";
+    private String jsKey = "";
+    private String jsSecurityCode = "";
     private String transitBaseUrl = "https://restapi.amap.com/v3/direction/transit/integrated";
     private String roadBaseUrl = "https://restapi.amap.com";
     @Min(1)
@@ -22,6 +24,22 @@ public class AmapProperties {
 
     public void setWebServiceKey(String webServiceKey) {
         this.webServiceKey = webServiceKey == null ? "" : webServiceKey.trim();
+    }
+
+    public String getJsKey() {
+        return jsKey;
+    }
+
+    public void setJsKey(String jsKey) {
+        this.jsKey = jsKey == null ? "" : jsKey.trim();
+    }
+
+    public String getJsSecurityCode() {
+        return jsSecurityCode;
+    }
+
+    public void setJsSecurityCode(String jsSecurityCode) {
+        this.jsSecurityCode = jsSecurityCode == null ? "" : jsSecurityCode.trim();
     }
 
     public String getTransitBaseUrl() {

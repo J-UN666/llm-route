@@ -28,7 +28,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 /** HTTP 边界：成功响应结构、错误码映射与 requestId 可追溯。 */
 @SpringBootTest(properties = {
-        "DB_URL=jdbc:mysql://127.0.0.1:1/llmroute",
+        "spring.datasource.url=",
         "assistant.llm.base-url=http://127.0.0.1:9/v1",
         "assistant.llm.api-key=test-key",
         "assistant.llm.model=test-model"
@@ -115,29 +115,8 @@ class ToolCheckControllerTests {
 
         mockMvc.perform(post(ENDPOINT).contentType(MediaType.APPLICATION_JSON).content(MESSAGE_JSON))
                 .andExpect(status().isUnprocessableEntity())
-                .andExpect(jsonPath("$.code").value("INVALID_TOOL_ARGUMENTS"));
-    }
-
-    @Test
-    void rejectsArgumentsWithTrailingText() throws Exception {
-        when(toolCallingClient.complete(any()))
-                .thenReturn(toolCall("call_1", "get_service_info", "{} trailing"));
-
-        mockMvc.perform(post(ENDPOINT).contentType(MediaType.APPLICATION_JSON).content(MESSAGE_JSON))
-                .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.code").value("INVALID_TOOL_ARGUMENTS"))
                 .andExpect(jsonPath("$.retryable").value(false));
-        verify(toolCallingClient, times(1)).complete(any());
-    }
-
-    @Test
-    void rejectsArgumentsWithTrailingJsonObject() throws Exception {
-        when(toolCallingClient.complete(any()))
-                .thenReturn(toolCall("call_1", "get_service_info", "{}{\"verbose\":true}"));
-
-        mockMvc.perform(post(ENDPOINT).contentType(MediaType.APPLICATION_JSON).content(MESSAGE_JSON))
-                .andExpect(status().isUnprocessableEntity())
-                .andExpect(jsonPath("$.code").value("INVALID_TOOL_ARGUMENTS"));
         verify(toolCallingClient, times(1)).complete(any());
     }
 

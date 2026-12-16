@@ -46,7 +46,7 @@ class AssistantTools {
             CONNECTORS, definition(CONNECTORS, "按校园起点和出发时刻检查校门接驳；查询完整路线无需先调用此工具。",
                     Map.of("originId", ID_SCHEMA, "departureTime", TIME_SCHEMA), "originId", "departureTime"),
             PLAN, definition(PLAN, """
-                    申请按已解析的条件查路线。未提供的字段由 Java 沿用会话或填默认值。
+                    申请按服务器已解析的条件查路线。起点和终点 ID 留空，由服务器读取。
                     只把本轮明确修改的时间与偏好传入。要求使用当前位置传 originIsCurrentLocation=true；
                     现在出发传 departNow=true；时间或偏好表述不明确时传对应 unclear 标志。
                     """, Map.of("originId", ID_SCHEMA, "destinationId", ID_SCHEMA, "departureTime", TIME_SCHEMA,

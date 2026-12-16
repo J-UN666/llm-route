@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import cn.swjtu.zhixing.TestDataRoot;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -17,7 +18,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
 /** 使用项目当前的团队确认演示接驳验证 HTTP 200；禁行、关闭与待核实情况由独立夹具覆盖。 */
-@SpringBootTest(properties = "DB_URL=jdbc:mysql://127.0.0.1:1/llmroute")
+@SpringBootTest(properties = "spring.datasource.url=")
 @AutoConfigureMockMvc
 class CampusConnectorControllerTests {
 
@@ -39,7 +40,7 @@ class CampusConnectorControllerTests {
         mockMvc.perform(get("/api/campus/connectors")
                         .param("originId", LIBRARY).param("departureTime", DEPARTURE))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.dataVersion").value("2026-12-01.2"))
+                .andExpect(jsonPath("$.dataVersion").value("2026-12-14.1"))
                 .andExpect(jsonPath("$.connectors", hasSize(6)))
                 .andExpect(jsonPath(EAST + ".id", contains("connector_library_east_gate")))
                 .andExpect(jsonPath(EAST + ".verificationStatus", contains("APPLICATION_VERIFIED")))

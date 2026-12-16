@@ -20,6 +20,8 @@ public record JourneyResponse(
         String provider,
         @JsonInclude(JsonInclude.Include.NON_EMPTY) List<String> warnings) {
 
+    public static final String METRO_FALLBACK = "未查到纯地铁方案，已显示其他交通方案。";
+
     public JourneyResponse {
         plans = plans == null ? List.of() : List.copyOf(plans);
         warnings = withoutLegacyGateNotices(warnings);

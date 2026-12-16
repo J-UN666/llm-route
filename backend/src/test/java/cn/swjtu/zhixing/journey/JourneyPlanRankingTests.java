@@ -20,6 +20,19 @@ class JourneyPlanRankingTests {
     private static final OffsetDateTime DEPARTURE =
             OffsetDateTime.parse("2026-11-16T09:00:00+08:00");
 
+    @Test
+    void paretoKeepsTradeoffsAndDropsDominatedRoutesBeforeApplyingPreferences() {
+        JourneyPlan fast = plan("fast", EXIT_EAST, 1200, "900", 2, ridesA());
+        JourneyPlan shortWalk = plan("short", EXIT_WEST, 1800, "300", 1, ridesB());
+        JourneyPlan dominated = plan("worse", EXIT_EAST, 2000, "950", 3, ridesC());
+        var candidates = List.of(dominated, shortWalk, fast, fast);
+        assertThat(ids(JourneyPlanPareto.arrange(candidates, TransitPreference.RECOMMENDED)))
+                .containsExactly("fast", "short");
+        assertThat(ids(JourneyPlanPareto.arrange(candidates, TransitPreference.LESS_WALKING)))
+                .containsExactly("short", "fast");
+        assertThat(ids(JourneyPlanRanking.arrange(candidates, TransitPreference.RECOMMENDED))).contains("worse");
+    }
+
     // ---------- 验收 A：偏好排序 ----------
 
     @Test

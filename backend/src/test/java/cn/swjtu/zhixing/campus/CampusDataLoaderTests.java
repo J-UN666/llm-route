@@ -3,6 +3,7 @@ package cn.swjtu.zhixing.campus;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import cn.swjtu.zhixing.TestDataRoot;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -125,7 +126,7 @@ class CampusDataLoaderTests {
         assertThat(loader.loadErrorMessage()).isNull();
         List<PlaceCandidate> candidates = loader.candidates();
         assertThat(candidates).hasSize(220);
-        assertThat(loader.dataVersion()).isEqualTo("2026-12-01.2");
+        assertThat(loader.dataVersion()).isEqualTo("2026-12-14.1");
 
         Map<PlaceKind, Long> counts = candidates.stream()
                 .collect(Collectors.groupingBy(PlaceCandidate::kind, Collectors.counting()));

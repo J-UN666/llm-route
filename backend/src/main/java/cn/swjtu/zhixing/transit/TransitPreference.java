@@ -4,5 +4,7 @@ package cn.swjtu.zhixing.transit;
 public enum TransitPreference {
     RECOMMENDED,
     LESS_WALKING,
-    FEWER_TRANSFERS
+    FEWER_TRANSFERS,
+    METRO_FIRST,
+    METRO_ONLY
 }

@@ -43,6 +43,11 @@
             <artifactId>spring-boot-starter-jdbc</artifactId>
         </dependency>
         <dependency>
+            <groupId>com.h2database</groupId>
+            <artifactId>h2</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+        <dependency>
             <groupId>com.mysql</groupId>
             <artifactId>mysql-connector-j</artifactId>
             <scope>runtime</scope>
@@ -74,14 +79,28 @@
                 <includes>
                     <include>index.html</include>
                     <include>css/planner.css</include>
+                    <include>assets/**</include>
+                    <include>vendor/**</include>
                     <include>js/map.js</include>
                     <include>js/route-map.js</include>
                     <include>js/planner.js</include>
                     <include>data/campus.js</include>
+                    <include>data/chengdu-basemap.json</include>
+                    <include>data/example-journey.json</include>
                 </includes>
             </resource>
         </resources>
         <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <argLine>-javaagent:"${settings.localRepository}/org/mockito/mockito-core/${mockito.version}/mockito-core-${mockito.version}.jar"</argLine>
+                    <systemPropertyVariables>
+                        <campus.data-root>${project.basedir}/..</campus.data-root>
+                    </systemPropertyVariables>
+                </configuration>
+            </plugin>
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>

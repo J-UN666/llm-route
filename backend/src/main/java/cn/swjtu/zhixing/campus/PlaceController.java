@@ -33,11 +33,13 @@ public class PlaceController {
     public PlaceSearchResponse search(
             @RequestParam(name = "keyword", required = false) String keyword,
             @RequestParam(name = "scope", required = false) String scope,
+            @RequestParam(name = "routableOnly", defaultValue = "false") boolean routableOnly,
             @RequestHeader(name = PersonalServices.OWNER_HEADER, required = false) String token,
             HttpServletRequest request) {
         PlaceKind kind = PlaceKind.fromScope(scope);
         var credentials = kind == PlaceKind.CITY ? personalServices.forRequest(token, request) : null;
-        return new PlaceSearchResponse(placeService.search(keyword, kind, credentials));
+        var items = placeService.search(keyword, kind, credentials);
+        return new PlaceSearchResponse(routableOnly ? items.stream().filter(PlaceCandidate::routingReady).toList() : items);
     }
 
     @GetMapping("/{id}")

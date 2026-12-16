@@ -59,6 +59,7 @@ export function modeLabel(mode: string | null | undefined): string {
       return '地铁';
     case 'RAILWAY':
       return '铁路';
+    case 'TAXI_WAIT': return '等车';
     case 'TAXI':
       return '出租车';
     case 'UNKNOWN':
@@ -72,6 +73,7 @@ export function modeLabel(mode: string | null | undefined): string {
 export function segmentStyle(mode: string | null | undefined): SegmentDisplayStyle {
   const category = modeCategory(mode);
   const label = modeLabel(mode);
+  if (mode === 'TAXI_WAIT') return {...STYLES.other, categoryLabel: label, modeLabel: label};
   if (category === 'ride') {
     const color = label === '公交' ? '#1d6fbf' : label === '地铁' ? '#6741a5' : '#645049';
     return { ...STYLES.ride, color, categoryLabel: label, modeLabel: label };
@@ -88,12 +90,11 @@ export function formatKnownMeters(value: number | null | undefined): string {
   return `${rounded} 米`;
 }
 
-/** 已知耗时按秒展示，并附约数分钟便于阅读；null 明确显示未提供。 */
+/** 不足一分钟显示秒，其余显示约数分钟；null 明确显示未提供。 */
 export function formatKnownSeconds(value: number | null | undefined): string {
   if (value === null || value === undefined || !Number.isFinite(value)) {
     return '耗时未提供';
   }
   const seconds = Math.max(0, Math.round(value));
-  const minutes = Math.max(1, Math.round(seconds / 60));
-  return `${seconds} 秒（约 ${minutes} 分钟）`;
+  return seconds < 60 ? `${seconds} 秒` : `约 ${Math.round(seconds / 60)} 分钟`;
 }

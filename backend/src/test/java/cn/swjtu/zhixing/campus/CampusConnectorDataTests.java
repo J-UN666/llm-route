@@ -3,6 +3,7 @@ package cn.swjtu.zhixing.campus;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 
+import cn.swjtu.zhixing.TestDataRoot;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.InputStream;
@@ -30,13 +31,11 @@ class CampusConnectorDataTests {
     private static final String WALKING_SPEED_BASIS = "1.33 m/s";
     private static final String TURNSTILE_ROAD_NODE = "campus_node_jinghua_west_turnstile";
 
-    private static final List<String> EXPECTED_CONNECTOR_IDS = List.of(
-            "connector_library_east_gate", "connector_dorm1_east_gate",
-            "connector_library_south_gate", "connector_library_northwest_gate", "connector_library_wind_tunnel_gate",
-            "connector_library_west_gate",
-            "connector_dorm1_south_gate", "connector_dorm1_northwest_gate", "connector_dorm1_wind_tunnel_gate",
-            "connector_dorm1_west_gate",
-            "connector_library_west_turnstile_gate", "connector_dorm1_west_turnstile_gate");
+    private static final List<String> ORIGINS = List.of("library", "dorm1", "gym", "admin", "canteen4", "civil");
+    private static final List<String> EXPECTED_CONNECTOR_IDS = ORIGINS.stream()
+            .flatMap(origin -> List.of("east", "south", "northwest", "wind_tunnel", "west", "west_turnstile")
+                    .stream().map(gate -> "connector_" + origin + "_" + gate + "_gate"))
+            .toList();
     /** 用户确认通行并按演示规则审核可用的两条接驳。 */
     private static final List<String> APPROVED_DEMO_CONNECTOR_IDS = List.of(
             "connector_library_east_gate",
@@ -78,10 +77,9 @@ class CampusConnectorDataTests {
 
     @Test
     void topLevelDataVersionAndConnectorIdsAreStable() {
-        assertThat(root.get("dataVersion").asText()).isEqualTo("2026-12-01.2");
-        assertThat(connectorsById.keySet()).containsExactlyElementsOf(EXPECTED_CONNECTOR_IDS);
-        // 重启读取同版 JSON 得到相同 ID 与版本：直接重读一次比较。
-        assertThat(connectorsById.keySet()).containsExactlyElementsOf(loadConnectorIdsAgain());
+        assertThat(root.get("dataVersion").asText()).isEqualTo("2026-12-14.1");
+        assertThat(connectorsById.keySet()).containsExactlyInAnyOrderElementsOf(EXPECTED_CONNECTOR_IDS);
+        assertThat(root.get("connectors").size()).as("接驳 ID 不重复").isEqualTo(connectorsById.size());
     }
 
     @Test
@@ -194,8 +192,9 @@ class CampusConnectorDataTests {
     }
 
     @Test
-    void westTurnstileUsesTheSamePerpendicularLinkFromBothOrigins() {
-        for (String id : List.of("connector_library_west_turnstile_gate", "connector_dorm1_west_turnstile_gate")) {
+    void westTurnstileUsesTheSamePerpendicularLinkFromAllOrigins() {
+        for (String origin : ORIGINS) {
+            String id = "connector_" + origin + "_west_turnstile_gate";
             JsonNode connector = connectorsById.get(id);
             JsonNode segments = connector.get("segments");
             JsonNode road = segments.get(segments.size() - 2);
@@ -316,18 +315,33 @@ class CampusConnectorDataTests {
 
     // ------------------------------------------------------------------
 
-    private static List<String> loadConnectorIdsAgain() {
-        List<String> ids = new ArrayList<>();
-        try (InputStream in = new ClassPathResource("data/campus-connectors.json").getInputStream()) {
-            JsonNode again = MAPPER.readTree(in);
-            assertThat(again.get("dataVersion").asText()).isEqualTo(root.get("dataVersion").asText());
-            for (JsonNode connector : again.get("connectors")) {
-                ids.add(connector.get("id").asText());
+    @Test
+    void eachRoutableCampusPointConnectsToEveryExitOnce() throws Exception {
+        Map<String, String> starts = new HashMap<>();
+        Map<String, String> exits = new HashMap<>();
+        try (InputStream in = new ClassPathResource("data/application-places.json").getInputStream()) {
+            for (JsonNode place : MAPPER.readTree(in).get("places")) {
+                if (!place.hasNonNull("routingPosition")) continue;
+                String point = place.path("routingPosition").path("pointId").asText();
+                String id = place.path("id").asText();
+                switch (place.path("kind").asText()) {
+                    case "CAMPUS" -> starts.put(id, point);
+                    case "GATE" -> exits.put(id, point);
+                }
             }
-        } catch (Exception ex) {
-            throw new IllegalStateException("重读接驳应用数据失败", ex);
         }
-        return ids;
+        assertThat(starts).hasSize(6);
+        assertThat(exits).hasSize(6);
+        starts.forEach((origin, point) -> {
+            Map<String, String> reached = new HashMap<>();
+            for (JsonNode connector : connectorsById.values()) {
+                if (!origin.equals(connector.path("originId").asText())) continue;
+                assertThat(connector.at("/originPoint/pointId").asText()).isEqualTo(point);
+                String gate = connector.path("gateId").asText();
+                assertThat(reached.put(gate, connector.at("/gateExitPoint/pointId").asText())).isNull();
+            }
+            assertThat(reached).as("起点 %s 的校门衔接", origin).isEqualTo(exits);
+        });
     }
 
     private static void assertCoordinate(JsonNode actual, JsonNode expected, String label) {

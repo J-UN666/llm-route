@@ -395,7 +395,7 @@ public class AmapTransitProvider implements TransitProvider {
 
     private static int strategy(TransitPreference preference) {
         return switch (preference) {
-            case RECOMMENDED -> 0;
+            case RECOMMENDED, METRO_FIRST, METRO_ONLY -> 0;
             case FEWER_TRANSFERS -> 2;
             case LESS_WALKING -> 3;
         };

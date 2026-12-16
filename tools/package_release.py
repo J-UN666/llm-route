@@ -16,7 +16,6 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 FRONTEND = ROOT / "frontend"
-MYSQL_VERSION = "8.4.13"
 CAMPUS = Path("source-data/校园数据")
 RUNTIME_DATA = [
     CAMPUS / "cleaned" / name
@@ -123,8 +122,12 @@ def package(args, output, url):
             name: json.loads(jar.read(f"BOOT-INF/classes/data/{name}.json"))["dataVersion"]
             for name in ("application-places", "campus-connectors")
         }
-        if "BOOT-INF/classes/db/migration/V2__create_assistant_turns.sql" not in jar.namelist():
-            raise ValueError("制品缺少 V2 会话迁移")
+        migrations = ROOT / "backend/src/main/resources/db"
+        for script in migrations.glob("*/V*.sql"):
+            name = script.relative_to(migrations).as_posix()
+            entry = f"BOOT-INF/classes/db/{name}"
+            if entry not in jar.namelist() or jar.read(entry) != script.read_bytes():
+                raise ValueError(f"制品缺少或未同步数据库迁移：{name}")
     source_ref = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
     dirty = bool(subprocess.check_output(["git", "status", "--porcelain"], cwd=ROOT))
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -150,10 +153,11 @@ def package(args, output, url):
         checksums = {path.relative_to(stage).as_posix(): digest(path)
                      for path in sorted(stage.rglob("*")) if path.is_file()}
         manifest = dict(channel=args.channel, commit=source_ref, dirty=dirty,
-                        java=(ROOT / ".java-version").read_text().strip(), mysql=MYSQL_VERSION,
+                        java=(ROOT / ".java-version").read_text().strip(),
                         node=(FRONTEND / ".nvmrc").read_text().strip(), dataVersions=data_version,
                         runtimeFiles=["backend.jar", *(("data" / path).as_posix() for path in RUNTIME_DATA)],
-                        apiBaseUrl=url, backendSha256=checksums["backend.jar"], sha256=checksums)
+                        apiBaseUrl=url, conversationStorage="h2",
+                        backendSha256=checksums["backend.jar"], sha256=checksums)
         (stage / "release.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n")
         archive = Path(temporary) / (output.name + ".tar.gz")
         with tarfile.open(archive, "w:gz") as tar:

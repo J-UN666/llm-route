@@ -79,7 +79,7 @@ final class JourneyPlanRanking {
         return switch (effective) {
             case LESS_WALKING -> order(byWalking(), byTransfers(), byDuration());
             case FEWER_TRANSFERS -> order(byTransfers(), byWalking(), byDuration());
-            case RECOMMENDED -> order(byDuration(), byTransfers(), byWalking());
+            case RECOMMENDED, METRO_FIRST, METRO_ONLY -> order(byDuration(), byTransfers(), byWalking());
         };
     }
 

@@ -5,29 +5,38 @@
       "style": {
         "navigationStyle": "custom",
         "navigationBarTitleText": "交大智行",
-        "backgroundColor": "#f5f7fa"
+        "navigationBarTextStyle": "black",
+        "backgroundColor": "#f2f2f7"
       }
     },
     {
       "path": "pages/assistant/index",
       "style": {
-        "navigationBarTitleText": "自然语言问路",
-        "backgroundColor": "#f5f7fa"
+        "navigationBarTitleText": "出行助手",
+        "navigationBarBackgroundColor": "#f2f2f7",
+        "navigationBarTextStyle": "black",
+        "backgroundColor": "#f2f2f7"
       }
+    },
+    {
+      "path": "pages/meeting/index",
+      "style": { "navigationBarTitleText": "双人会合" }
     },
     {
       "path": "pages/settings/index",
       "style": {
-        "navigationBarTitleText": "设置",
-        "backgroundColor": "#f5f7fa"
+        "navigationBarTitleText": "服务设置",
+        "navigationBarBackgroundColor": "#f2f2f7",
+        "navigationBarTextStyle": "black",
+        "backgroundColor": "#f2f2f7"
       }
     }
   ],
   "globalStyle": {
-    "navigationBarTextStyle": "white",
+    "navigationBarTextStyle": "black",
     "navigationBarTitleText": "交大智行",
-    "navigationBarBackgroundColor": "#0b2545",
-    "backgroundColor": "#f5f7fa",
+    "navigationBarBackgroundColor": "#f2f2f7",
+    "backgroundColor": "#f2f2f7",
     "backgroundTextStyle": "dark"
   }
 }

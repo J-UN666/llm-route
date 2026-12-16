@@ -1,211 +1,365 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="light">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>交大智行</title>
-  <link rel="stylesheet" href="css/planner.css">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>交大智行 · 犀浦校区到成都一体化出行</title>
+  <link rel="icon" type="image/svg+xml" href="assets/brand-emblem.svg">
+  <link rel="stylesheet" href="vendor/maplibre-gl/maplibre-gl.css">
+  <link rel="stylesheet" href="css/planner.css?v=3">
+  <script defer src="vendor/maplibre-gl/maplibre-gl.js"></script>
   <script defer src="data/campus.js"></script>
-  <script defer src="js/map.js"></script>
-  <script defer src="js/route-map.js"></script>
-  <script defer src="js/planner.js?v=route-copy-1"></script>
+  <script defer src="js/map.js?v=final-2"></script>
+  <script defer src="js/route-map.js?v=city-basemap-2"></script>
+  <script defer src="js/planner.js?v=3"></script>
 </head>
 <body>
-  <header class="topbar">
-    <div class="topbar-inner">
-      <div class="brand">
-        <span class="brand-mark" aria-hidden="true">交</span>
-        <div><h1>交大智行</h1><p>犀浦校区 · 成都出行</p></div>
-      </div>
-      <div class="service-actions">
-        <span id="service-summary" class="service-summary"></span>
-        <button id="open-settings" class="button header-button" type="button">服务设置</button>
-      </div>
-    </div>
-  </header>
+  <!-- Full-bleed Retina Apple-style interactive map canvas -->
+  <div id="route-map" class="map-viewport" aria-label="可拖动缩放的高清路线地图"></div>
 
-  <main class="workspace">
-    <section class="panel controls" aria-label="出行查询">
-      <div class="segmented mode" aria-label="查询方式">
-        <button type="button" data-mode="form" aria-pressed="true">规划路线</button>
-        <button type="button" data-mode="chat" aria-pressed="false">出行助手</button>
-      </div>
-
-      <form id="route-form">
-        <fieldset id="form-fields">
-          <div class="field location">
-            <label for="origin">校园起点</label>
-            <input id="origin" type="search" placeholder="如图书馆、天佑斋 1 号楼"
-                   maxlength="80" autocomplete="off" aria-describedby="origin-feedback" required>
-            <p id="origin-feedback" class="field-feedback" role="status"></p>
-            <ul id="origin-results" class="places" hidden></ul>
-          </div>
-          <div class="field location">
-            <label for="destination">城市终点</label>
-            <input id="destination" type="search" placeholder="如成都博物馆、小河街 1 号"
-                   maxlength="80" autocomplete="off" aria-describedby="destination-feedback" required>
-            <p id="destination-feedback" class="field-feedback" role="status"></p>
-            <ul id="destination-results" class="places" hidden></ul>
-          </div>
-          <fieldset class="preference">
-            <legend>规划时间</legend>
-            <div class="segmented">
-              <label><input type="radio" name="time-mode" value="departure" checked>指定出发</label>
-              <label><input type="radio" name="time-mode" value="arrival">最晚出发</label>
-            </div>
-          </fieldset>
-          <div class="field">
-            <label for="departure"><span id="route-time-label">出发时间</span> <span class="unemphasized">北京时间</span></label>
-            <div class="date-row">
-              <input id="departure" type="datetime-local" aria-describedby="route-time-hint" required>
-              <button id="departure-now" class="button secondary" type="button">现在</button>
-            </div>
-          </div>
-          <p id="route-time-hint" class="field-feedback" hidden>请选择最迟到达时间。</p>
-          <fieldset id="arrival-preference" class="preference" hidden>
-            <legend>出行偏好</legend>
-            <div class="segmented">
-              <label><input type="radio" name="preference" value="RECOMMENDED" checked>综合推荐</label>
-              <label><input type="radio" name="preference" value="LESS_WALKING">少步行</label>
-              <label><input type="radio" name="preference" value="FEWER_TRANSFERS">少换乘</label>
-            </div>
-          </fieldset>
-          <div id="exit-gate-field" class="field">
-            <label for="exit-gate">出校校门</label>
-            <select id="exit-gate" aria-describedby="gate-feedback">
-              <option value="">自动选择最快校门</option>
-            </select>
-            <p id="gate-feedback" class="field-feedback" role="status"></p>
-          </div>
-          <button id="plan-button" class="button primary full" type="submit">查询路线</button>
-        </fieldset>
-      </form>
-
-      <section id="assistant-panel" hidden aria-label="出行助手">
-        <div class="segmented assistant-nav" role="group" aria-label="助手功能">
-          <button type="button" data-assistant-view="chat" aria-controls="chat-panel" aria-pressed="true">问路</button>
-          <button type="button" data-assistant-view="meeting" aria-controls="meeting-form" aria-pressed="false">双人会合</button>
+  <!-- Floating Apple Maps left dock + frosted inspector -->
+  <div class="map-shell">
+    <nav class="glass-rail liquid-glass" aria-label="主导航与外观">
+      <div class="rail-group">
+        <div class="rail-brand" title="交大智行 · SWJTU">
+          <img class="brand-emblem" src="assets/brand-emblem.svg" alt="交大智行" width="36" height="36">
         </div>
+        <span class="rail-divider" aria-hidden="true"></span>
+        <button class="rail-btn" type="button" data-mode="form" aria-pressed="true" title="规划路线">
+          <svg class="rail-icon" viewBox="0 0 22 22" fill="none" aria-hidden="true">
+            <circle cx="6" cy="16" r="2.4" stroke="currentColor" stroke-width="1.75"/>
+            <circle cx="16" cy="6" r="2.4" stroke="currentColor" stroke-width="1.75"/>
+            <path d="M8.4 15.6C12 15.6 10.2 6.4 13.6 6.4" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
+          </svg>
+          <span>路线</span>
+        </button>
+        <button class="rail-btn" type="button" data-mode="chat" aria-pressed="false" title="出行助手">
+          <svg class="rail-icon" viewBox="0 0 22 22" fill="none" aria-hidden="true">
+            <path d="M11 3L12.7 8.3L18 10L12.7 11.7L11 17L9.3 11.7L4 10L9.3 8.3L11 3Z" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round"/>
+            <path d="M16.8 14.2L17.5 16L19.3 16.7L17.5 17.4L16.8 19.2L16.1 17.4L14.3 16.7L16.1 16L16.8 14.2Z" fill="currentColor"/>
+          </svg>
+          <span>助手</span>
+        </button>
+      </div>
 
-        <section id="chat-panel" aria-label="问路">
-          <div class="chat-heading">
-            <h2>问路对话</h2>
-            <button id="new-chat" class="button text-button" type="button">新会话</button>
-          </div>
-          <div id="messages" class="messages" role="log" aria-live="polite"></div>
-          <div id="clarifications" class="choices"></div>
-          <form id="chat-form">
-            <label class="visually-hidden" for="message">出行需求</label>
-            <textarea id="message" rows="3" maxlength="500"
-                      placeholder="如：从天佑斋去成都博物馆，少走路" required></textarea>
-            <button id="chat-send" class="button primary full" type="submit">发送</button>
-          </form>
-          <button id="chat-retry" class="button secondary full" type="button" hidden>重试上次请求</button>
+      <div class="rail-group rail-group-bottom">
+        <button id="theme-toggle" class="rail-btn" type="button" aria-pressed="false" aria-label="切换到深色模式" title="切换浅色 / 深色模式">
+          <svg class="rail-icon icon-moon" viewBox="0 0 22 22" fill="none" aria-hidden="true">
+            <path d="M17.8 13.4A6.9 6.9 0 0 1 8.6 4.2a7 7 0 1 0 9.2 9.2Z" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <svg class="rail-icon icon-sun" viewBox="0 0 22 22" fill="none" aria-hidden="true">
+            <circle cx="11" cy="11" r="3.8" stroke="currentColor" stroke-width="1.65"/>
+            <path d="M11 3.2V5M11 17V18.8M3.2 11H5M17 11H18.8M5.5 5.5L6.8 6.8M15.2 15.2L16.5 16.5M16.5 5.5L15.2 6.8M6.8 15.2L5.5 16.5" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/>
+          </svg>
+          <span id="theme-label">深色</span>
+        </button>
+        <button id="open-settings" class="rail-btn" type="button" title="服务设置">
+          <svg class="rail-icon" viewBox="0 0 22 22" fill="none" aria-hidden="true">
+            <circle cx="11" cy="11" r="2.9" stroke="currentColor" stroke-width="1.65"/>
+            <path d="M17.6 13.4a1.35 1.35 0 0 0 .27 1.49l.05.05a1.64 1.64 0 1 1-2.32 2.32l-.05-.05a1.35 1.35 0 0 0-1.49-.27 1.35 1.35 0 0 0-.82 1.24v.15a1.64 1.64 0 1 1-3.28 0v-.08a1.35 1.35 0 0 0-.88-1.24 1.35 1.35 0 0 0-1.49.27l-.05.05a1.64 1.64 0 1 1-2.32-2.32l.05-.05a1.35 1.35 0 0 0 .27-1.49 1.35 1.35 0 0 0-1.24-.82h-.15a1.64 1.64 0 1 1 0-3.28h.08a1.35 1.35 0 0 0 1.24-.88 1.35 1.35 0 0 0-.27-1.49l-.05-.05a1.64 1.64 0 1 1 2.32-2.32l.05.05a1.35 1.35 0 0 0 1.49.27h.06a1.35 1.35 0 0 0 .82-1.24v-.15a1.64 1.64 0 1 1 3.28 0v.08a1.35 1.35 0 0 0 .82 1.24 1.35 1.35 0 0 0 1.49-.27l.05-.05a1.64 1.64 0 1 1 2.32 2.32l-.05.05a1.35 1.35 0 0 0-.27 1.49v.06a1.35 1.35 0 0 0 1.24.82h.15a1.64 1.64 0 1 1 0 3.28h-.08a1.35 1.35 0 0 0-1.24.82Z" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span>设置</span>
+        </button>
+        <button id="drawer-toggle" class="rail-btn" type="button" aria-expanded="true" aria-controls="inspector-panel" title="收起或展开侧边栏">
+          <svg class="rail-icon drawer-chevron" viewBox="0 0 22 22" fill="none" aria-hidden="true">
+            <rect x="3.2" y="4.2" width="15.6" height="13.6" rx="3" stroke="currentColor" stroke-width="1.6"/>
+            <path d="M8.6 4.4V17.6" stroke="currentColor" stroke-width="1.6"/>
+            <path d="M14.2 9L11.8 11L14.2 13" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span id="drawer-label">收起</span>
+        </button>
+      </div>
+    </nav>
+
+    <aside id="inspector-panel" class="inspector-panel liquid-glass-panel" aria-label="出行查询与方案">
+      <header class="inspector-header">
+        <div class="inspector-title">
+          <h1>交大智行</h1>
+          <span class="inspector-subtitle">犀浦校区 · 成都</span>
+        </div>
+        <div class="inspector-meta">
+          <span id="service-summary" class="service-summary"></span>
+        </div>
+      </header>
+
+      <div class="inspector-scroll">
+        <section id="offline-notice" class="offline-notice" aria-labelledby="offline-title" hidden>
+          <strong id="offline-title">离线示例可用</strong>
+          <p id="offline-reason" role="status"></p>
+          <button id="show-example" class="button secondary" type="button">查看离线示例</button>
         </section>
-
-        <form id="meeting-form" hidden aria-label="双人会合">
-          <fieldset id="meeting-fields">
-            <div class="field">
-              <label for="meeting-campus-origin">校园起点</label>
-              <input id="meeting-campus-origin" type="search" placeholder="如图书馆"
-                     maxlength="80" autocomplete="off" aria-describedby="meeting-campus-origin-feedback" required>
-              <p id="meeting-campus-origin-feedback" class="field-feedback" role="status"></p>
-              <ul id="meeting-campus-origin-results" class="places" hidden></ul>
-            </div>
-            <div class="field">
-              <label for="meeting-city-origin">城市起点</label>
-              <input id="meeting-city-origin" type="search" placeholder="如成都东客站"
-                     maxlength="80" autocomplete="off" aria-describedby="meeting-city-origin-feedback" required>
-              <p id="meeting-city-origin-feedback" class="field-feedback" role="status"></p>
-              <ul id="meeting-city-origin-results" class="places" hidden></ul>
-            </div>
-            <fieldset class="preference">
-              <legend>会合方式</legend>
-              <div class="segmented">
-                <label><input type="radio" name="meeting-action" value="recommend" checked>推荐地点</label>
-                <label><input type="radio" name="meeting-action" value="compare">指定地点</label>
+        <form id="route-form">
+          <fieldset id="form-fields">
+            <div class="route-stops">
+              <div class="field location location-origin">
+                <label for="origin">
+                  <span class="stop-dot stop-dot-origin" aria-hidden="true"></span>
+                  <span>校园起点</span>
+                </label>
+                <input id="origin" type="search" placeholder="如图书馆、天佑斋 1 号楼"
+                       maxlength="80" autocomplete="off" aria-describedby="origin-feedback" required>
+                <p id="origin-feedback" class="field-feedback" role="status"></p>
+                <ul id="origin-results" class="places" hidden></ul>
               </div>
-            </fieldset>
-            <div id="meeting-category-field" class="field">
-              <label for="meeting-category">地点类别</label>
-              <select id="meeting-category">
-                <option value="HOT_POT">火锅店</option>
-                <option value="COFFEE">咖啡馆</option>
-                <option value="MALL">商场</option>
-              </select>
+              <div class="field location location-destination">
+                <label for="destination">
+                  <span class="stop-dot stop-dot-end" aria-hidden="true"></span>
+                  <span>城市终点</span>
+                </label>
+                <input id="destination" type="search" placeholder="如天府广场、成都博物馆"
+                       maxlength="80" autocomplete="off" aria-describedby="destination-feedback" required>
+                <p id="destination-feedback" class="field-feedback" role="status"></p>
+                <ul id="destination-results" class="places" hidden></ul>
+              </div>
             </div>
-            <div id="meeting-destination-field" class="field" hidden>
-              <label for="meeting-destination">共同目的地</label>
-              <input id="meeting-destination" type="search" placeholder="如成都博物馆"
-                     maxlength="80" autocomplete="off" aria-describedby="meeting-destination-feedback" disabled>
-              <p id="meeting-destination-feedback" class="field-feedback" role="status"></p>
-              <ul id="meeting-destination-results" class="places" hidden></ul>
+
+            <div class="control-group">
+              <fieldset class="preference">
+                <legend>规划方式</legend>
+                <div class="segmented">
+                  <label><input type="radio" name="time-mode" value="departure" checked>指定出发</label>
+                  <label><input type="radio" name="time-mode" value="arrival">最晚出发</label>
+                  <label><input type="radio" name="time-mode" value="pareto">智能排序</label>
+                </div>
+              </fieldset>
+
+              <div class="field compact-field">
+                <label for="departure"><span id="route-time-label">出发时间</span> <span class="tz-chip">北京时间</span></label>
+                <div class="date-row">
+                  <input id="departure" type="datetime-local" aria-describedby="route-time-hint" required>
+                  <button id="departure-now" class="button liquid-btn secondary" type="button">现在</button>
+                </div>
+              </div>
+              <p id="route-time-hint" class="field-feedback" hidden>请选择最迟到达时间。</p>
+              <p id="pareto-hint" class="field-feedback" hidden>公交地铁 · Pareto 综合比较耗时、费用、步行和换乘。</p>
+
+              <fieldset id="arrival-preference" class="preference" hidden>
+                <legend>出行偏好</legend>
+                <div class="segmented">
+                  <label><input type="radio" name="preference" value="RECOMMENDED" checked>综合推荐</label>
+                  <label><input type="radio" name="preference" value="LESS_WALKING">少步行</label>
+                  <label><input type="radio" name="preference" value="FEWER_TRANSFERS">少换乘</label>
+                </div>
+              </fieldset>
+
+              <div id="exit-gate-field" class="field compact-field">
+                <label for="exit-gate">出校校门</label>
+                <select id="exit-gate" aria-describedby="gate-feedback">
+                  <option value="">自动选择最快校门</option>
+                </select>
+                <p id="gate-feedback" class="field-feedback" role="status"></p>
+              </div>
             </div>
-            <div class="field">
-              <label for="meeting-departure">共同出发时间 <span class="unemphasized">北京时间</span></label>
-              <input id="meeting-departure" type="datetime-local" aria-describedby="meeting-departure-hint">
-              <p id="meeting-departure-hint" class="field-feedback">留空表示现在出发。</p>
-            </div>
-            <button id="meeting-submit" class="button primary full" type="submit">推荐会合地点</button>
+
+            <button id="plan-button" class="button liquid-btn primary full" type="submit">查询路线</button>
           </fieldset>
         </form>
-      </section>
-      <p id="query-status" class="field-feedback query-status" role="status"></p>
-    </section>
 
-    <section class="results" aria-label="路线结果">
-      <div id="route-options" class="panel route-options" hidden>
-        <div class="card-heading"><h2 id="results-heading">路线方案</h2><span id="provider" class="unemphasized"></span></div>
-        <div id="plan-list" class="plan-list"></div>
-        <ul id="route-warnings" class="warnings" hidden></ul>
-      </div>
-
-      <section class="panel map-card" aria-labelledby="map-heading">
-        <div class="card-heading map-heading">
-          <h2 id="map-heading">路线地图</h2>
-          <div class="map-tools" aria-label="地图操作">
-            <button type="button" id="zoom-in" aria-label="放大地图">＋</button>
-            <button type="button" id="zoom-out" aria-label="缩小地图">−</button>
-            <button type="button" id="fit-map">复位</button>
+        <section id="assistant-panel" hidden aria-label="出行助手">
+          <div class="segmented assistant-nav" role="group" aria-label="助手功能">
+            <button type="button" data-assistant-view="chat" aria-controls="chat-panel" aria-pressed="true">自然语言问路</button>
+            <button type="button" data-assistant-view="meeting" aria-controls="meeting-form" aria-pressed="false">双人会合</button>
           </div>
-        </div>
-        <div id="map-sections" class="segmented map-sections" aria-label="地图范围" hidden>
-          <button type="button" data-section="campus" aria-pressed="true">校内到校门</button>
-          <button type="button" data-section="city" aria-pressed="false">校门到目的地</button>
-          <button type="button" data-section="all" aria-pressed="false">全程</button>
-        </div>
-        <div id="meeting-route-sides" class="segmented map-sections" role="group" aria-label="查看哪一方的路线" hidden>
-          <button type="button" data-meeting-side="campus" aria-pressed="true">校园出发</button>
-          <button type="button" data-meeting-side="city" aria-pressed="false">城市出发</button>
-        </div>
-        <div id="route-map" class="map-viewport" aria-label="可拖动缩放的路线地图"></div>
-        <footer class="map-footer">
-          <span id="map-status" role="status"></span>
-          <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap 贡献者</a>
-        </footer>
-      </section>
 
-      <section id="itinerary" class="panel itinerary" hidden aria-labelledby="itinerary-heading">
-        <div class="card-heading"><h2 id="itinerary-heading">行程分段</h2></div>
-        <div id="route-steps"></div>
-      </section>
-    </section>
-  </main>
+          <section id="chat-panel" aria-label="问路">
+            <div class="assistant-hero">
+              <img class="assistant-orb" src="assets/assistant-orb.svg" alt="" width="38" height="38">
+              <div class="assistant-hero-copy">
+                <div class="chat-heading">
+                  <h2>出行助手</h2>
+                  <button id="new-chat" class="button text-button" type="button">新会话</button>
+                </div>
+                <p class="assistant-hero-sub">支持自然语言问路、多轮追问与偏好切换</p>
+              </div>
+            </div>
+            <div id="messages" class="messages" role="log" aria-live="polite"></div>
+            <div class="chat-empty-art" aria-hidden="true">
+              <p class="chat-empty-title">直接告诉我你想去哪里</p>
+              <p class="chat-empty-hint">例如「从天佑斋去成都博物馆，少走路」或「图书馆到春熙路怎么走最快」</p>
+            </div>
+            <div id="clarifications" class="choices"></div>
+            <form id="chat-form">
+              <label class="visually-hidden" for="message">出行需求</label>
+              <textarea id="message" rows="3" maxlength="500"
+                        placeholder="如：从天佑斋去成都博物馆，少走路" required></textarea>
+              <button id="chat-send" class="button liquid-btn primary full" type="submit">发送</button>
+            </form>
+            <button id="chat-retry" class="button liquid-btn secondary full" type="button" hidden>重试上次请求</button>
+          </section>
 
+          <form id="meeting-form" hidden aria-label="双人会合">
+            <fieldset id="meeting-fields">
+              <div class="route-stops">
+                <div class="field location location-origin">
+                  <label for="meeting-campus-origin">
+                    <span class="stop-dot stop-dot-origin" aria-hidden="true"></span>
+                    <span>校园起点</span>
+                  </label>
+                  <input id="meeting-campus-origin" type="search" placeholder="如图书馆"
+                         maxlength="80" autocomplete="off" aria-describedby="meeting-campus-origin-feedback" required>
+                  <p id="meeting-campus-origin-feedback" class="field-feedback" role="status"></p>
+                  <ul id="meeting-campus-origin-results" class="places" hidden></ul>
+                </div>
+                <div class="field location location-city">
+                  <label for="meeting-city-origin">
+                    <span class="stop-dot stop-dot-city" aria-hidden="true"></span>
+                    <span>城市起点</span>
+                  </label>
+                  <input id="meeting-city-origin" type="search" placeholder="如成都东客站"
+                         maxlength="80" autocomplete="off" aria-describedby="meeting-city-origin-feedback" required>
+                  <p id="meeting-city-origin-feedback" class="field-feedback" role="status"></p>
+                  <ul id="meeting-city-origin-results" class="places" hidden></ul>
+                </div>
+              </div>
+              <div class="control-group">
+                <fieldset class="preference">
+                  <legend>会合方式</legend>
+                  <div class="segmented">
+                    <label><input type="radio" name="meeting-action" value="recommend" checked>推荐地点</label>
+                    <label><input type="radio" name="meeting-action" value="compare">指定地点</label>
+                  </div>
+                </fieldset>
+                <div id="meeting-category-field" class="field compact-field">
+                  <label for="meeting-category">地点类别</label>
+                  <select id="meeting-category">
+                    <option value="HOT_POT">火锅店</option>
+                    <option value="COFFEE">咖啡馆</option>
+                    <option value="MALL">商场</option>
+                  </select>
+                </div>
+                <div id="meeting-destination-field" class="field compact-field" hidden>
+                  <label for="meeting-destination">
+                    <span class="stop-dot stop-dot-meet" aria-hidden="true"></span>
+                    <span>共同目的地</span>
+                  </label>
+                  <input id="meeting-destination" type="search" placeholder="如成都博物馆"
+                         maxlength="80" autocomplete="off" aria-describedby="meeting-destination-feedback" disabled>
+                  <p id="meeting-destination-feedback" class="field-feedback" role="status"></p>
+                  <ul id="meeting-destination-results" class="places" hidden></ul>
+                </div>
+                <div class="field compact-field">
+                  <label for="meeting-departure">共同出发时间 <span class="tz-chip">北京时间</span></label>
+                  <input id="meeting-departure" type="datetime-local" aria-describedby="meeting-departure-hint">
+                  <p id="meeting-departure-hint" class="field-feedback">留空表示现在出发。</p>
+                </div>
+              </div>
+              <button id="meeting-submit" class="button liquid-btn primary full" type="submit">推荐会合地点</button>
+            </fieldset>
+          </form>
+        </section>
+
+        <p id="query-status" class="field-feedback query-status" role="status"></p>
+
+        <!-- Route Options & Itinerary integrated cleanly inside the scrollable inspector -->
+        <section id="route-options" class="inspector-section route-options" hidden aria-labelledby="results-heading">
+          <div class="section-header">
+            <h2 id="results-heading">路线方案</h2>
+            <span id="provider" class="provider-pill"></span>
+          </div>
+          <div id="plan-list" class="plan-list"></div>
+          <ul id="route-warnings" class="warnings" hidden></ul>
+        </section>
+
+        <section id="itinerary" class="inspector-section itinerary" hidden aria-labelledby="itinerary-heading">
+          <div class="section-header">
+            <h2 id="itinerary-heading">行程分段</h2>
+            <button id="copy-trip" class="button secondary" type="button">复制行程</button>
+          </div>
+          <p id="copy-feedback" class="field-feedback" role="status"></p>
+          <div id="route-steps"></div>
+        </section>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Top floating Liquid Glass map scope pill -->
+  <div class="map-floating-top">
+    <div id="map-sections" class="segmented map-sections liquid-glass" aria-label="地图范围" hidden>
+      <button type="button" data-section="campus" aria-pressed="true">校内到校门</button>
+      <button type="button" data-section="city" aria-pressed="false">校门到目的地</button>
+      <button type="button" data-section="all" aria-pressed="false">全程</button>
+    </div>
+    <div id="meeting-route-sides" class="segmented map-sections liquid-glass" role="group" aria-label="查看哪一方的路线" hidden>
+      <button type="button" data-meeting-side="campus" aria-pressed="true">校园出发</button>
+      <button type="button" data-meeting-side="city" aria-pressed="false">城市出发</button>
+    </div>
+  </div>
+
+  <!-- Bottom-right floating Liquid Glass map controls -->
+  <div class="map-floating-controls" aria-label="地图操作">
+    <div class="map-zoom-stack liquid-glass">
+      <button type="button" id="zoom-in" class="map-ctrl-btn" aria-label="放大地图" title="放大地图">
+        <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <path d="M10 4.5V15.5M4.5 10H15.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+        </svg>
+      </button>
+      <span class="map-ctrl-divider" aria-hidden="true"></span>
+      <button type="button" id="zoom-out" class="map-ctrl-btn" aria-label="缩小地图" title="缩小地图">
+        <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <path d="M4.5 10H15.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+        </svg>
+      </button>
+    </div>
+    <button type="button" id="fit-map" class="map-ctrl-btn map-fit-btn liquid-glass liquid-btn" aria-label="复位地图视野" title="复位视野">
+      <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+        <circle cx="10" cy="10" r="3.2" stroke="currentColor" stroke-width="1.7"/>
+        <path d="M10 2.8V5.2M10 14.8V17.2M2.8 10H5.2M14.8 10H17.2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+      </svg>
+      <span class="visually-hidden">复位</span>
+    </button>
+  </div>
+
+  <!-- Bottom floating attribution & status capsule -->
+  <footer class="map-footer liquid-glass">
+    <span id="map-status" role="status"></span>
+    <span class="map-footer-dot" aria-hidden="true">·</span>
+    <a id="map-attribution" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenFreeMap · OSM</a>
+  </footer>
+
+  <!-- Apple frosted modal for service & map settings -->
   <dialog id="settings" aria-labelledby="settings-heading">
     <header class="dialog-header">
-      <h2 id="settings-heading">服务设置</h2>
-      <form method="dialog"><button class="button text-button" type="submit">关闭</button></form>
+      <div class="dialog-title-group">
+        <h2 id="settings-heading">服务与地图设置</h2>
+        <p id="settings-mode" class="settings-mode-banner"></p>
+      </div>
+      <form method="dialog">
+        <button class="button liquid-btn secondary dialog-close" type="submit" aria-label="关闭">完成</button>
+      </form>
     </header>
     <div class="dialog-body">
-      <p id="settings-mode" class="unemphasized"></p>
+      <!-- 高清底图引擎设置（高德 JS API 2.0 / 免 Key 开源矢量） -->
+      <section class="key-form map-settings-card" aria-label="高清地图底图设置">
+        <div class="map-settings-head">
+          <strong class="map-settings-title">高清地图底图</strong>
+          <span id="map-engine-status" class="provider-pill">检测中…</span>
+        </div>
+        <p class="map-settings-desc">
+          自动模式优先使用通过授权检查的高德底图，再尝试 OpenFreeMap。离线底图包含犀浦校区及成都主要道路和河流。
+        </p>
+        <div class="segmented map-engine-switch" role="group" aria-label="底图引擎切换">
+          <button id="use-default-map" type="button" aria-pressed="true">自动优先</button>
+          <button id="use-maplibre" type="button" aria-pressed="false">免 Key 矢量</button>
+          <button id="use-offline-map" type="button" aria-pressed="false">离线底图</button>
+        </div>
+        <p id="map-config-feedback" class="field-feedback" role="status"></p>
+        <details class="map-guide">
+          <summary>如何免费申请与配置高德 Web端（JS API）Key？</summary>
+          <ol>
+            <li>前往 <a href="https://console.amap.com/dev/key/app" target="_blank" rel="noopener">高德开放平台控制台</a> →「应用管理」→「我的应用」→ 创建或打开应用 → 点击「添加 Key」。</li>
+            <li>服务平台选择 <strong>Web端（JS API）</strong>（注意与后端算路使用的「Web服务」Key 区分），提交后同时复制 <strong>Key</strong> 与 <strong>安全密钥</strong>。</li>
+            <li>将两项填入本机 <code>backend/application-local.properties</code> 的 <code>amap.js-key</code> 与 <code>amap.js-security-code</code>，重启后端。</li>
+          </ol>
+        </details>
+      </section>
+
       <form id="amap-config" class="key-form">
-        <label for="amap-key">高德 Web 服务 Key</label>
+        <label for="amap-key">高德 Web 服务 Key（用于实时公交/地铁算路）</label>
         <input id="amap-key" type="password" placeholder="输入高德 Web 服务 Key"
                required autocomplete="off" spellcheck="false" maxlength="32">
         <div class="key-actions">
           <p id="amap-status" class="field-feedback"></p>
-          <button class="button primary" type="submit">验证</button>
+          <button class="button liquid-btn primary" type="submit">验证</button>
           <button id="remove-amap" class="button text-button" type="button" hidden>撤销</button>
         </div>
       </form>
@@ -217,12 +371,12 @@
                required autocomplete="off" spellcheck="false" maxlength="160">
         <div class="key-actions">
           <p id="model-status" class="field-feedback"></p>
-          <button class="button primary" type="submit">验证</button>
+          <button class="button liquid-btn primary" type="submit">验证</button>
           <button id="remove-model" class="button text-button" type="button" hidden>撤销</button>
         </div>
       </form>
       <p id="config-feedback" class="field-feedback" role="status"></p>
-      <button id="use-default" class="button secondary full" type="button" hidden>使用默认服务并撤销个人配置</button>
+      <button id="use-default" class="button liquid-btn secondary full" type="button" hidden>使用默认服务并撤销个人配置</button>
     </div>
   </dialog>
 </body>

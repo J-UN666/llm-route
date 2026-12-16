@@ -16,6 +16,8 @@ import java.util.List;
 import java.util.Properties;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.info.BuildProperties;
 import org.springframework.mock.env.MockEnvironment;
 
@@ -98,42 +100,10 @@ class ToolCheckServiceTests {
         assertThat(client.requests).hasSize(1);
     }
 
-    @Test
-    void rejectsInvalidToolArguments() {
-        client.enqueue(toolCallResponse("call_1", "get_service_info", "{\"verbose\":true}"));
-
-        assertThatThrownBy(() -> service.check(new ToolCheckRequest("请调用工具")))
-                .isInstanceOfSatisfying(AssistantApiException.class, ex -> {
-                    assertThat(ex.code()).isEqualTo("INVALID_TOOL_ARGUMENTS");
-                    assertThat(ex.status().value()).isEqualTo(422);
-                });
-    }
-
-    @Test
-    void rejectsMalformedArgumentsJson() {
-        client.enqueue(toolCallResponse("call_1", "get_service_info", "not-json"));
-
-        assertThatThrownBy(() -> service.check(new ToolCheckRequest("请调用工具")))
-                .isInstanceOfSatisfying(AssistantApiException.class, ex ->
-                        assertThat(ex.code()).isEqualTo("INVALID_TOOL_ARGUMENTS"));
-    }
-
-    @Test
-    void rejectsArgumentsWithTrailingText() {
-        client.enqueue(toolCallResponse("call_1", "get_service_info", "{} trailing"));
-
-        assertThatThrownBy(() -> service.check(new ToolCheckRequest("请调用工具")))
-                .isInstanceOfSatisfying(AssistantApiException.class, ex -> {
-                    assertThat(ex.code()).isEqualTo("INVALID_TOOL_ARGUMENTS");
-                    assertThat(ex.status().value()).isEqualTo(422);
-                });
-        verify(serviceInfoTool, never()).execute(any(JsonNode.class));
-        assertThat(client.requests).hasSize(1);
-    }
-
-    @Test
-    void rejectsArgumentsWithTrailingJsonObject() {
-        client.enqueue(toolCallResponse("call_1", "get_service_info", "{}{\"verbose\":true}"));
+    @ParameterizedTest
+    @ValueSource(strings = {"not-json", "{} trailing", "{}{\"verbose\":true}"})
+    void rejectsMalformedJsonBeforeToolExecution(String arguments) {
+        client.enqueue(toolCallResponse("call_1", "get_service_info", arguments));
 
         assertThatThrownBy(() -> service.check(new ToolCheckRequest("请调用工具")))
                 .isInstanceOfSatisfying(AssistantApiException.class, ex -> {

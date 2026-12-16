@@ -11,16 +11,18 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
+import org.springframework.context.annotation.Conditional;
 import org.springframework.stereotype.Component;
 
 /**
  * 启动时通过实际数据源执行 {@code SELECT 1}，确认当前库与数据库版本。
  *
- * <p>数据库不可用时只记录告警，不阻断应用启动：存活检查不依赖数据库，
- * 数据库是否就绪由 readiness 组单独反映。日志只输出库名与数据库版本，
+ * <p>配置了数据库时执行检查。连接失败只记录告警，由会话存储选择逻辑决定运行方式。
+ * 日志只输出库名与数据库版本，
  * 账号、口令、连接串等细节在输出前脱敏。</p>
  */
 @Component
+@Conditional(ConversationDataSourceConfiguration.ConfiguredDatabase.class)
 public class DatabaseStartupCheck implements ApplicationRunner {
 
     private static final Logger log = LoggerFactory.getLogger(DatabaseStartupCheck.class);
@@ -64,7 +66,7 @@ public class DatabaseStartupCheck implements ApplicationRunner {
                     valueOrUnknown(connection.getMetaData().getDatabaseProductVersion()),
                     elapsedMillis(startedAt));
         } catch (SQLException | RuntimeException ex) {
-            log.warn("数据库启动检查失败（应用继续启动，数据库就绪状态为 DOWN）: {}, 耗时={}ms",
+            log.warn("数据库启动检查失败（应用继续启动）: {}, 耗时={}ms",
                     sanitize(ex.getMessage()), elapsedMillis(startedAt));
         }
     }

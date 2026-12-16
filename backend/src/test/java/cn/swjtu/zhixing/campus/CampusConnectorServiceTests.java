@@ -3,6 +3,7 @@ package cn.swjtu.zhixing.campus;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import cn.swjtu.zhixing.TestDataRoot;
 import java.time.DayOfWeek;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
@@ -14,7 +15,7 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
 /** 团队确认的演示接驳：楼外接入点、人行道默认开放，明确禁行仍排除。 */
-@SpringBootTest(properties = "DB_URL=jdbc:mysql://127.0.0.1:1/llmroute")
+@SpringBootTest(properties = "spring.datasource.url=")
 class CampusConnectorServiceTests {
 
     private static final OffsetDateTime DEPARTURE = OffsetDateTime.parse("2026-11-15T09:00:00+08:00");
@@ -124,7 +125,7 @@ class CampusConnectorServiceTests {
         CampusConnectorService.Resolution resolution = connectorService.resolve("osm_way_1098786977", DEPARTURE);
         assertThat(resolution.originId()).isEqualTo("osm_way_1098786977");
         assertThat(resolution.originKind()).isEqualTo("CAMPUS");
-        assertThat(resolution.dataVersion()).isEqualTo("2026-12-01.2");
+        assertThat(resolution.dataVersion()).isEqualTo("2026-12-14.1");
         assertThat(resolution.available()).hasSize(6);
         assertThat(connectorService.getAvailableConnectors("osm_way_1098786977", DEPARTURE))
                 .isEqualTo(resolution.available());

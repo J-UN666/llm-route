@@ -13,8 +13,8 @@ import tempfile
 from urllib.error import URLError
 from urllib.request import build_opener, HTTPSHandler, ProxyHandler
 
-from package_release import ROOT, MYSQL_VERSION, build_backend, build_miniprogram, check_platform
-from run_demo import child, demo_database, executables, listening, state_lock, stop, wait_for, wait_for_exit
+from package_release import ROOT, build_backend, build_miniprogram, check_platform
+from run_demo import child, java_executable, listening, state_lock, stop, wait_for, wait_for_exit
 
 DEVTOOLS = Path("/Applications/wechatwebdevtools.app")
 
@@ -101,52 +101,52 @@ def ready_at(base, context):
 
 
 def start(args):
-    if args.port == args.db_port or any(listening(port) for port in (args.port, args.db_port)):
-        raise ValueError("本机端口已占用或重复，请停止旧的演示，或更改 --port / --db-port")
+    if listening(args.port):
+        raise ValueError("本机端口已占用，请停止旧的演示，或更改 --port")
     check_platform("backend" if args.web else "personal")
-    java, mysqld = executables({"java": (ROOT / ".java-version").read_text().strip(), "mysql": MYSQL_VERSION})
+    java = java_executable((ROOT / ".java-version").read_text().strip())
     workdir = ROOT / "release/personal-key"
     with state_lock(workdir):
-        launch(args, workdir, java, mysqld)
+        launch(args, workdir, java)
 
 
-def launch(args, workdir, java, mysqld):
+def launch(args, workdir, java):
     context, tls = prepare_tls()
     base = f"https://127.0.0.1:{args.port}"
     state = workdir / ".state"
+    state.mkdir(mode=0o700, exist_ok=True)
     jar = build_backend(args.offline_build)
     project = None if args.web else build_project(workdir, base, args.offline_build)
-    runner = [java, "-jar", str(jar)]
-    with demo_database(mysqld, args.db_port, state, workdir, runner) as (database, db_env):
-        environment = {key: os.environ[key] for key in ("PATH", "LANG", "JAVA_HOME") if key in os.environ}
-        environment.update(db_env, **tls, CAMPUS_DATA_ROOT=str(ROOT),
-                           SERVER_PORT=str(args.port), SERVER_ADDRESS="127.0.0.1",
-                           ASSISTANT_TOOL_CHECK_ENABLED="false")
-        with child([*runner, "--spring.profiles.active=production"], state / "backend.log",
-                   cwd=workdir, env=environment) as app:
-            wait_for(ready_at(base, context), app, "HTTPS 服务")
-            web_url = f"{base}/web/index.html"
-            print(f"个人 Key 演示已启动\n网页 {web_url}，点击「服务设置」。", flush=True)
-            if project is not None:
-                print(f"小程序目录 {project}\n打开首页「设置 → 服务配置 → 个人配置」。", flush=True)
-            print("按 Ctrl+C 停止。", flush=True)
-            if not args.no_open:
-                if args.web:
-                    subprocess.run(["open", web_url], check=False)
-                else:
-                    open_devtools(project)
-            wait_for_exit(database, app)
+    runner = [java, f"-Djava.io.tmpdir={state}", "-jar", str(jar)]
+    keys = ("PATH", "LANG", "JAVA_HOME", "ZHIXING_CONVERSATION_DB_PATH", "DB_URL", "DB_USER", "DB_PASSWORD",
+            "SPRING_DATASOURCE_URL", "SPRING_DATASOURCE_USERNAME", "SPRING_DATASOURCE_PASSWORD")
+    environment = {key: os.environ[key] for key in keys if key in os.environ}
+    environment.update(**tls, CAMPUS_DATA_ROOT=str(ROOT), SERVER_PORT=str(args.port),
+                       SERVER_ADDRESS="127.0.0.1", ASSISTANT_TOOL_CHECK_ENABLED="false")
+    with child([*runner, "--spring.profiles.active=production"], state / "backend.log",
+               cwd=workdir, env=environment) as app:
+        wait_for(ready_at(base, context), app, "HTTPS 服务")
+        web_url = f"{base}/web/index.html"
+        print(f"个人 Key 演示已启动\n网页 {web_url}，点击「服务设置」。", flush=True)
+        if project is not None:
+            print(f"小程序目录 {project}\n打开首页「设置 → 服务配置 → 个人配置」。", flush=True)
+        print("按 Ctrl+C 停止。", flush=True)
+        if not args.no_open:
+            if args.web:
+                subprocess.run(["open", web_url], check=False)
+            else:
+                open_devtools(project)
+        wait_for_exit(app)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8443)
-    parser.add_argument("--db-port", type=int, default=13387)
     parser.add_argument("--offline-build", action="store_true")
     parser.add_argument("--web", action="store_true", help="只启动网页演示")
     parser.add_argument("--no-open", action="store_true")
     args = parser.parse_args()
-    if any(not 1024 <= port <= 65535 for port in (args.port, args.db_port)):
+    if not 1024 <= args.port <= 65535:
         parser.error("端口必须在 1024 至 65535 之间")
     os.umask(0o077)
     signal.signal(signal.SIGTERM, stop)

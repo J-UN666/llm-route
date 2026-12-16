@@ -1,15 +1,15 @@
-package cn.swjtu.zhixing.journey;
+package cn.swjtu.zhixing;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-/** 普通行程测试用仓库根目录定位（与 campus 测试同一约定，独立于 campus 测试包可见性）。 */
-final class JourneyTestDataRoot {
+/** 测试用仓库根目录定位：从测试工作目录（backend/）向上找到含校园数据与 web/data/campus.json 的目录。 */
+public final class TestDataRoot {
 
-    private JourneyTestDataRoot() {
+    private TestDataRoot() {
     }
 
-    static Path repoRoot() {
+    public static Path repoRoot() {
         Path start = Path.of("").toAbsolutePath();
         for (Path directory = start; directory != null; directory = directory.getParent()) {
             boolean hasCampusSources = Files.isDirectory(directory.resolve(Path.of("source-data", "校园数据")));

@@ -5,6 +5,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import cn.swjtu.zhixing.TestDataRoot;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
@@ -15,7 +16,7 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
-@SpringBootTest(properties = "DB_URL=jdbc:mysql://127.0.0.1:1/llmroute")
+@SpringBootTest(properties = "spring.datasource.url=")
 @AutoConfigureMockMvc
 class PlaceControllerTests {
 
@@ -44,9 +45,21 @@ class PlaceControllerTests {
                 .andExpect(jsonPath("$.items[0].displayPosition.positionRole").value("amap_building_poi"))
                 .andExpect(jsonPath("$.items[0].displayPosition.longitude").isNumber())
                 .andExpect(jsonPath("$.items[0].displayPosition.latitude").isNumber())
-                .andExpect(jsonPath("$.items[0].dataVersion").value("2026-12-01.2"))
+                .andExpect(jsonPath("$.items[0].dataVersion").value("2026-12-14.1"))
                 .andExpect(jsonPath("$.items[0].sourceRefs[0]").value("S03"))
                 .andExpect(jsonPath("$.items[0].aliases").isArray());
+    }
+
+    @Test
+    void campusPickerListsSixStartsWithoutDirectoryDuplicates() throws Exception {
+        mockMvc.perform(get("/api/places").param("scope", "CAMPUS").param("routableOnly", "true"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(6));
+        mockMvc.perform(get("/api/places").param("scope", "CAMPUS").param("keyword", "体育馆")
+                        .param("routableOnly", "true"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].id").value("osm_way_207570532"));
     }
 
     @Test
@@ -85,7 +98,7 @@ class PlaceControllerTests {
                 .andExpect(jsonPath("$.items[0].routingPosition.pointId").value("osm_way_1395271422"))
                 .andExpect(jsonPath("$.items[0].routingPosition.coordinateSystem").value("WGS84"))
                 .andExpect(jsonPath("$.items[0].routingPosition.positionRole").value("destination_point"))
-                .andExpect(jsonPath("$.items[0].dataVersion").value("2026-12-01.2"));
+                .andExpect(jsonPath("$.items[0].dataVersion").value("2026-12-14.1"));
     }
 
     @Test
@@ -142,7 +155,7 @@ class PlaceControllerTests {
                     .andExpect(jsonPath("$.routingReady").value(true))
                     .andExpect(jsonPath("$.routingPosition.positionRole").value("building_external_access_point"))
                     .andExpect(jsonPath("$.displayPosition.positionRole").value(origin.getValue()))
-                    .andExpect(jsonPath("$.dataVersion").value("2026-12-01.2"));
+                    .andExpect(jsonPath("$.dataVersion").value("2026-12-14.1"));
         }
     }
 }

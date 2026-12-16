@@ -1,5 +1,5 @@
 {
-  "dataVersion": "2026-12-01.2",
+  "dataVersion": "2026-12-14.1",
   "description": "应用地点补充：高德地点搜索返回的 POI 使用 GCJ-02；高德步行端点和轨迹交叉核对另记来源。校园算路接入点、校门方向及其证据单独记录。",
   "places": [
     {
@@ -8,7 +8,9 @@
       "name": "西南交通大学犀浦校区图书馆",
       "category": "library",
       "aliases": [
-        "图书馆"
+        "图书馆",
+        "交大图书馆",
+        "犀浦校区图书馆"
       ],
       "verificationStatus": "APPLICATION_VERIFIED",
       "verifiedAt": "2026-11-15",
@@ -92,7 +94,7 @@
       "kind": "CAMPUS",
       "name": "天佑斋1号楼",
       "category": "dormitory",
-      "aliases": [],
+      "aliases": ["天佑斋一号楼", "天佑斋1栋", "天佑斋一栋", "天佑斋1幢"],
       "verificationStatus": "APPLICATION_VERIFIED",
       "verifiedAt": "2026-11-15",
       "displayPosition": null,
@@ -388,7 +390,7 @@
       "kind": "CITY",
       "name": "春熙路（太古里）",
       "category": "商圈",
-      "aliases": [],
+      "aliases": ["春熙路"],
       "verificationStatus": "APPLICATION_VERIFIED",
       "verifiedAt": "2026-11-15",
       "displayPosition": {
@@ -437,7 +439,7 @@
       "kind": "CITY",
       "name": "成都东客站",
       "category": "交通枢纽",
-      "aliases": [],
+      "aliases": ["成都东站"],
       "verificationStatus": "APPLICATION_VERIFIED",
       "verifiedAt": "2026-11-15",
       "displayPosition": {
@@ -486,7 +488,7 @@
       "kind": "CITY",
       "name": "成都站（火车北站）",
       "category": "交通枢纽",
-      "aliases": [],
+      "aliases": ["成都站", "火车北站"],
       "verificationStatus": "APPLICATION_VERIFIED",
       "verifiedAt": "2026-11-15",
       "displayPosition": {
@@ -631,8 +633,8 @@
     {
       "id": "swjtu_org_99",
       "kind": "CAMPUS",
-      "verificationStatus": "DISPLAY_POSITION_VERIFIED",
-      "verifiedAt": "2026-11-19",
+      "verificationStatus": "PROJECT_ASSUMED_OPEN",
+      "verifiedAt": "2026-12-14",
       "displayPosition": {
         "pointId": "amap_poi_B0FFFZSZYO",
         "longitude": 103.987475,
@@ -640,8 +642,14 @@
         "coordinateSystem": "GCJ-02",
         "positionRole": "amap_building_poi"
       },
-      "routingPosition": null,
-      "unavailableReason": "已核对综合楼展示点，楼外步行接入点与城市接驳待核对。",
+      "routingPosition": {
+        "pointId": "osm_node_5177541215",
+        "longitude": 103.985405,
+        "latitude": 30.7702829,
+        "coordinateSystem": "WGS84",
+        "positionRole": "building_external_access_point"
+      },
+      "unavailableReason": null,
       "evidence": [
         {
           "kind": "amap_poi",
@@ -649,17 +657,31 @@
           "sourceRefs": [
             "https://ditu.amap.com/place/B0FFFZSZYO"
           ]
+        },
+        {
+          "kind": "amap_walk_cross_check",
+          "detail": "2026-12-14 核对综合楼南侧楼外道路。高德楼宇 POI 至东门的步行轨迹经过该 OSM 接入点附近（偏差小于 4 米）。将节点转换为 GCJ-02 103.987663,30.767709 后独立复查，到东门 103.993572,30.769141 返回 647 米、518 秒，路线首点偏差小于 4 米。仅从楼外道路估算，不代表建筑入口或现场通行确认。",
+          "sourceRefs": [
+            "S04",
+            "AMAP_WALKING_2026_12_14",
+            "https://lbs.amap.com/api/webservice/guide/api/direction/"
+          ]
         }
       ],
       "sourceRefs": [
-        "https://ditu.amap.com/place/B0FFFZSZYO"
+        "https://ditu.amap.com/place/B0FFFZSZYO",
+        "S04",
+        "AMAP_WALKING_2026_12_14"
+      ],
+      "aliases": [
+        "综合办公楼"
       ]
     },
     {
       "id": "osm_way_207570532",
       "kind": "CAMPUS",
-      "verificationStatus": "DISPLAY_POSITION_VERIFIED",
-      "verifiedAt": "2026-11-19",
+      "verificationStatus": "PROJECT_ASSUMED_OPEN",
+      "verifiedAt": "2026-12-14",
       "displayPosition": {
         "pointId": "amap_poi_B001C0A25F",
         "longitude": 103.983288,
@@ -667,8 +689,14 @@
         "coordinateSystem": "GCJ-02",
         "positionRole": "amap_building_poi"
       },
-      "routingPosition": null,
-      "unavailableReason": "已核对体育馆展示点，楼外步行接入点与城市接驳待核对。",
+      "routingPosition": {
+        "pointId": "osm_node_13469658217",
+        "longitude": 103.9816591,
+        "latitude": 30.7668685,
+        "coordinateSystem": "WGS84",
+        "positionRole": "building_external_access_point"
+      },
+      "unavailableReason": null,
       "evidence": [
         {
           "kind": "amap_poi",
@@ -676,10 +704,24 @@
           "sourceRefs": [
             "https://www.amap.com/place/B001C0A25F"
           ]
+        },
+        {
+          "kind": "amap_walk_cross_check",
+          "detail": "2026-12-14 核对体育馆东南侧楼外道路。高德楼宇 POI 至东门的步行轨迹经过该 OSM 接入点附近（偏差小于 4 米）。将节点转换为 GCJ-02 103.983904,30.764282 后独立复查，到东门 103.993572,30.769141 返回 1404 米、1123 秒，路线首点偏差小于 4 米。仅从楼外道路估算，不代表建筑入口或现场通行确认。",
+          "sourceRefs": [
+            "S04",
+            "AMAP_WALKING_2026_12_14",
+            "https://lbs.amap.com/api/webservice/guide/api/direction/"
+          ]
         }
       ],
       "sourceRefs": [
-        "https://www.amap.com/place/B001C0A25F"
+        "https://www.amap.com/place/B001C0A25F",
+        "S04",
+        "AMAP_WALKING_2026_12_14"
+      ],
+      "aliases": [
+        "综合体育馆"
       ]
     },
     {
@@ -1052,10 +1094,16 @@
         "coordinateSystem": "GCJ-02",
         "positionRole": "amap_building_poi"
       },
-      "verificationStatus": "DISPLAY_POSITION_VERIFIED",
-      "verifiedAt": "2026-11-19",
-      "routingPosition": null,
-      "unavailableReason": "已核对高德展示位置，步行接入点和校园接驳待核对，暂不可算路。",
+      "verificationStatus": "PROJECT_ASSUMED_OPEN",
+      "verifiedAt": "2026-12-14",
+      "routingPosition": {
+        "pointId": "osm_node_5166933266",
+        "longitude": 103.981654,
+        "latitude": 30.7722294,
+        "coordinateSystem": "WGS84",
+        "positionRole": "building_external_access_point"
+      },
+      "unavailableReason": null,
       "evidence": [
         {
           "kind": "amap_poi",
@@ -1064,11 +1112,25 @@
             "https://www.amap.com/place/B001C8MEK5",
             "https://lbs.amap.com/api/webservice/guide/api-advanced/newpoisearch"
           ]
+        },
+        {
+          "kind": "amap_walk_cross_check",
+          "detail": "2026-12-14 核对土木工程实验教学中心西南侧楼外道路。高德楼宇 POI 至东门的步行轨迹经过该 OSM 接入点附近（偏差小于 4 米）。将节点转换为 GCJ-02 103.983899,30.769645 后独立复查，到东门 103.993572,30.769141 返回 1133 米、906 秒，路线首点偏差小于 4 米。仅从楼外道路估算，不代表建筑入口或现场通行确认。",
+          "sourceRefs": [
+            "S04",
+            "AMAP_WALKING_2026_12_14",
+            "https://lbs.amap.com/api/webservice/guide/api/direction/"
+          ]
         }
       ],
       "sourceRefs": [
         "https://www.amap.com/place/B001C8MEK5",
-        "https://lbs.amap.com/api/webservice/guide/api-advanced/newpoisearch"
+        "https://lbs.amap.com/api/webservice/guide/api-advanced/newpoisearch",
+        "S04",
+        "AMAP_WALKING_2026_12_14"
+      ],
+      "aliases": [
+        "土木实验中心"
       ]
     },
     {
@@ -1197,10 +1259,16 @@
         "coordinateSystem": "GCJ-02",
         "positionRole": "amap_building_poi"
       },
-      "verificationStatus": "DISPLAY_POSITION_VERIFIED",
-      "verifiedAt": "2026-11-19",
-      "routingPosition": null,
-      "unavailableReason": "已核对高德展示位置，步行接入点和校园接驳待核对，暂不可算路。",
+      "verificationStatus": "PROJECT_ASSUMED_OPEN",
+      "verifiedAt": "2026-12-14",
+      "routingPosition": {
+        "pointId": "osm_node_10059030906",
+        "longitude": 103.9772511,
+        "latitude": 30.7686662,
+        "coordinateSystem": "WGS84",
+        "positionRole": "building_external_access_point"
+      },
+      "unavailableReason": null,
       "evidence": [
         {
           "kind": "amap_poi",
@@ -1209,11 +1277,27 @@
             "https://www.amap.com/place/B001C8N5HT",
             "https://lbs.amap.com/api/webservice/guide/api-advanced/newpoisearch"
           ]
+        },
+        {
+          "kind": "amap_walk_cross_check",
+          "detail": "2026-12-14 核对四食堂(馨园)东侧楼外道路。高德楼宇 POI 至东门的步行轨迹经过该 OSM 接入点附近（偏差小于 4 米）。将节点转换为 GCJ-02 103.979480,30.766068 后独立复查，到东门 103.993572,30.769141 返回 1517 米、1214 秒，路线首点偏差小于 4 米。仅从楼外道路估算，不代表建筑入口或现场通行确认。",
+          "sourceRefs": [
+            "S04",
+            "AMAP_WALKING_2026_12_14",
+            "https://lbs.amap.com/api/webservice/guide/api/direction/"
+          ]
         }
       ],
       "sourceRefs": [
         "https://www.amap.com/place/B001C8N5HT",
-        "https://lbs.amap.com/api/webservice/guide/api-advanced/newpoisearch"
+        "https://lbs.amap.com/api/webservice/guide/api-advanced/newpoisearch",
+        "S04",
+        "AMAP_WALKING_2026_12_14"
+      ],
+      "aliases": [
+        "四食堂",
+        "第四食堂",
+        "馨园"
       ]
     },
     {

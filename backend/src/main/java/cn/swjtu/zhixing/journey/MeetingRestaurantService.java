@@ -22,12 +22,15 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
 /** 从两人起点出发，搜索地铁站周边可会合的地点。 */
 @Service
 public class MeetingRestaurantService {
+    private static final Logger log = LoggerFactory.getLogger(MeetingRestaurantService.class);
     private static final List<Double> SEARCH_FRACTIONS = List.of(0.50, 0.35, 0.65);
     private static final int STATION_RADIUS_METERS = 1_800;
     private static final int RESTAURANT_RADIUS_METERS = 800;
@@ -36,8 +39,11 @@ public class MeetingRestaurantService {
     private static final int MAX_RECOMMENDATIONS = 3;
     private static final int TARGET_GAP_SECONDS = 10 * 60;
     private static final int RESTAURANT_CONCURRENCY = 3;
-    private static final int ROUTE_BUDGET_SECONDS = 30;
-    private static final int REQUEST_BUDGET_SECONDS = 55;
+    private static final int ROUTE_CONCURRENCY = 5;
+    private static final int PLACE_CONCURRENCY = 3;
+    private static final int PLACE_STAGE_SECONDS = 7;
+    private static final int ROUTE_BUDGET_SECONDS = 22;
+    private static final int REQUEST_BUDGET_SECONDS = 48;
     private static final int PLACE_RETRY_DELAY_MILLIS = 1_100;
 
     private static final Comparator<Recommendation> ARRIVAL_ORDER = Comparator
@@ -67,9 +73,10 @@ public class MeetingRestaurantService {
                 ? journeys.now().truncatedTo(ChronoUnit.SECONDS)
                 : JourneyService.parseDeparture(request.departureTime(), requestId);
         Category category = request.category() == null ? Category.HOT_POT : request.category();
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(REQUEST_BUDGET_SECONDS);
         var executor = Executors.newVirtualThreadPerTaskExecutor();
         try {
-            return executor.submit(() -> recommend(request, category, departure, credentials, requestId))
+            return executor.submit(() -> recommend(request, category, departure, credentials, requestId, deadline))
                     .get(REQUEST_BUDGET_SECONDS, TimeUnit.SECONDS);
         } catch (TimeoutException ex) {
             throw new JourneyApiException(HttpStatus.GATEWAY_TIMEOUT, "PROVIDER_TIMEOUT",
@@ -89,19 +96,28 @@ public class MeetingRestaurantService {
     }
 
     private Reply recommend(Request request, Category category, OffsetDateTime departure,
-                            Credentials credentials, String requestId) {
+                            Credentials credentials, String requestId, long deadline) {
+        long started = System.nanoTime();
         MeetingOrigins origins = journeys.prepareMeetingOrigins(request.campusOriginId().strip(),
                 request.cityOriginId().strip(), departure, credentials, requestId);
+        log.debug("meeting requestId={} stage=reference elapsedMs={}", requestId, elapsedMillis(started));
         List<CampusConnector> gates = selectCampusGates(origins);
         var warnings = new LinkedHashSet<>(origins.reference().warnings());
-        List<PlaceCandidate> restaurants = discoverPlaces(origins, category, credentials, requestId);
+        long discoveryStarted = System.nanoTime();
+        List<PlaceCandidate> restaurants = discoverPlaces(origins, category, credentials, requestId, deadline, warnings);
+        log.debug("meeting requestId={} stage=places elapsedMs={} candidates={}",
+                requestId, elapsedMillis(discoveryStarted), restaurants.size());
         if (restaurants.isEmpty()) {
             warnings.add("候选地铁站附近未搜到可算路的" + category.label());
             return new Reply(requestId, departure, Status.NO_CANDIDATES, TARGET_GAP_SECONDS,
                     List.of(), List.copyOf(warnings), category);
         }
 
-        List<Recommendation> evaluated = evaluate(restaurants, origins, gates, departure, credentials, requestId, warnings);
+        long evaluationStarted = System.nanoTime();
+        List<Recommendation> evaluated = evaluate(restaurants, origins, gates, departure, credentials, requestId,
+                deadline, warnings);
+        log.debug("meeting requestId={} stage=routes elapsedMs={} evaluated={}",
+                requestId, elapsedMillis(evaluationStarted), evaluated.size());
         List<Recommendation> balanced = evaluated.stream().filter(Recommendation::withinTarget)
                 .sorted(ARRIVAL_ORDER).limit(MAX_RECOMMENDATIONS).toList();
         if (!balanced.isEmpty()) {
@@ -115,50 +131,101 @@ public class MeetingRestaurantService {
         return new Reply(requestId, departure, status, TARGET_GAP_SECONDS, closest, List.copyOf(warnings), category);
     }
 
-    private List<PlaceCandidate> discoverPlaces(MeetingOrigins origins, Category category,
-                                                Credentials credentials, String requestId) {
-        var stations = new LinkedHashMap<String, PlaceCandidate>();
-        try {
-            for (double fraction : SEARCH_FRACTIONS) {
-                TransitPoint center = approximatePoint(origins, fraction);
-                searchAround(center, "地铁站", "150500", STATION_RADIUS_METERS, credentials, requestId).stream()
-                        .filter(PlaceCandidate::routingReady)
-                        .filter(place -> place.category().contains("地铁站") && !place.category().contains("出入口"))
-                        .filter(place -> !stations.containsKey(place.id()))
-                        .findFirst().ifPresent(place -> stations.put(place.id(), place));
-            }
-            List<List<PlaceCandidate>> nearStations = new ArrayList<>();
-            for (PlaceCandidate station : stations.values()) {
-                var nearby = searchAround(point(station.routingPosition()), category.keyword, category.types,
-                        RESTAURANT_RADIUS_METERS, credentials, requestId).stream()
-                        .filter(PlaceCandidate::routingReady)
-                        .filter(category::matches)
-                        .toList();
-                nearStations.add(nearby);
-            }
+    private static long elapsedMillis(long started) {
+        return TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started);
+    }
 
-            // 轮流从各站取店，保持搜索范围多样，并按高德 POI ID 去重。
-            var restaurants = new LinkedHashMap<String, PlaceCandidate>();
-            int largestCount = nearStations.stream().mapToInt(List::size).max().orElse(0);
-            for (int index = 0; index < largestCount; index++) {
-                for (List<PlaceCandidate> nearby : nearStations) {
-                    if (index < nearby.size()) {
-                        PlaceCandidate restaurant = nearby.get(index);
-                        restaurants.putIfAbsent(restaurant.id(), restaurant);
-                    }
-                    if (restaurants.size() == MAX_RESTAURANT_CANDIDATES) {
-                        return List.copyOf(restaurants.values());
-                    }
+    private List<PlaceCandidate> discoverPlaces(MeetingOrigins origins, Category category,
+                                                Credentials credentials, String requestId, long deadline,
+                                                LinkedHashSet<String> warnings) {
+        var stations = new LinkedHashMap<String, PlaceCandidate>();
+        List<Callable<List<PlaceCandidate>>> stationSearches = SEARCH_FRACTIONS.stream()
+                .<Callable<List<PlaceCandidate>>>map(fraction -> () ->
+                        searchAround(approximatePoint(origins, fraction), "地铁站", "150500",
+                                STATION_RADIUS_METERS, credentials, requestId))
+                .toList();
+        for (var nearby : searchPlaces(stationSearches, "候选地铁站", requestId, deadline, warnings)) {
+            nearby.stream().filter(PlaceCandidate::routingReady)
+                    .filter(place -> place.category().contains("地铁站") && !place.category().contains("出入口"))
+                    .filter(place -> !stations.containsKey(place.id()))
+                    .findFirst().ifPresent(place -> stations.put(place.id(), place));
+        }
+        List<Callable<List<PlaceCandidate>>> restaurantSearches = stations.values().stream()
+                .<Callable<List<PlaceCandidate>>>map(station -> () -> searchAround(point(station.routingPosition()),
+                        category.keyword, category.types, RESTAURANT_RADIUS_METERS, credentials, requestId).stream()
+                        .filter(PlaceCandidate::routingReady).filter(category::matches).toList())
+                .toList();
+        var nearStations = searchPlaces(restaurantSearches, category.label(), requestId, deadline, warnings);
+
+        // 轮流从各站取店，保持搜索范围多样，并按高德 POI ID 去重。
+        var restaurants = new LinkedHashMap<String, PlaceCandidate>();
+        int largestCount = nearStations.stream().mapToInt(List::size).max().orElse(0);
+        for (int index = 0; index < largestCount; index++) {
+            for (List<PlaceCandidate> nearby : nearStations) {
+                if (index < nearby.size()) {
+                    PlaceCandidate restaurant = nearby.get(index);
+                    restaurants.putIfAbsent(restaurant.id(), restaurant);
+                }
+                if (restaurants.size() == MAX_RESTAURANT_CANDIDATES) {
+                    return List.copyOf(restaurants.values());
                 }
             }
-            return List.copyOf(restaurants.values());
-        } catch (OnlinePlaceException ex) {
-            throw new JourneyApiException(ex.status(), ex.code(), ex.getMessage(), ex.retryable(), requestId);
         }
+        return List.copyOf(restaurants.values());
+    }
+
+    private List<List<PlaceCandidate>> searchPlaces(List<Callable<List<PlaceCandidate>>> searches, String label,
+                                                    String requestId, long deadline, LinkedHashSet<String> warnings) {
+        if (searches.isEmpty()) return List.of();
+        var executor = Executors.newFixedThreadPool(PLACE_CONCURRENCY, Thread.ofVirtual().factory());
+        List<List<PlaceCandidate>> results = new ArrayList<>();
+        JourneyApiException firstFailure = null;
+        try {
+            for (var future : executor.invokeAll(searches, remainingNanos(deadline, PLACE_STAGE_SECONDS),
+                    TimeUnit.NANOSECONDS)) {
+                if (future.isCancelled()) {
+                    if (firstFailure == null) {
+                        firstFailure = new JourneyApiException(HttpStatus.GATEWAY_TIMEOUT, "PLACE_SEARCH_TIMEOUT",
+                                "高德地点服务响应超时，请重试", true, requestId);
+                    }
+                    continue;
+                }
+                try {
+                    results.add(future.get());
+                } catch (ExecutionException ex) {
+                    if (!(ex.getCause() instanceof OnlinePlaceException failure)) {
+                        if (ex.getCause() instanceof RuntimeException runtime) throw runtime;
+                        throw new IllegalStateException("会合地点搜索失败", ex.getCause());
+                    }
+                    if (!failure.retryable()) throw placeFailure(failure, requestId);
+                    if (firstFailure == null) firstFailure = placeFailure(failure, requestId);
+                }
+            }
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            throw new JourneyApiException(HttpStatus.GATEWAY_TIMEOUT, "PROVIDER_TIMEOUT", "会合地点查询中断", true, requestId);
+        } finally {
+            executor.shutdownNow();
+        }
+        if (results.isEmpty() && firstFailure != null) throw firstFailure;
+        if (firstFailure != null) warnings.add("部分" + label + "搜索未完成，已使用可用候选");
+        return results;
+    }
+
+    private static JourneyApiException placeFailure(OnlinePlaceException failure, String requestId) {
+        return new JourneyApiException(failure.status(), failure.code(), failure.getMessage(),
+                failure.retryable(), requestId);
+    }
+
+    private static long remainingNanos(long deadline, int stageSeconds) {
+        // 给组装部分结果和取消未完成任务留出时间。
+        return Math.max(0, Math.min(TimeUnit.SECONDS.toNanos(stageSeconds),
+                deadline - System.nanoTime() - TimeUnit.SECONDS.toNanos(1)));
     }
 
     private List<PlaceCandidate> searchAround(TransitPoint center, String keyword, String types, int radius,
                                               Credentials credentials, String requestId) {
+        long started = System.nanoTime();
         try {
             return places.searchAround(center, keyword, types, radius, credentials);
         } catch (OnlinePlaceException ex) {
@@ -173,21 +240,25 @@ public class MeetingRestaurantService {
                         "会合地点查询中断", true, requestId);
             }
             return places.searchAround(center, keyword, types, radius, credentials);
+        } finally {
+            log.debug("meeting requestId={} stage=around types={} elapsedMs={}",
+                    requestId, types, elapsedMillis(started));
         }
     }
 
     private List<Recommendation> evaluate(List<PlaceCandidate> restaurants, MeetingOrigins origins,
                                           List<CampusConnector> gates, OffsetDateTime departure, Credentials credentials,
-                                          String requestId, LinkedHashSet<String> warnings) {
+                                          String requestId, long deadline, LinkedHashSet<String> warnings) {
+        var routes = Executors.newFixedThreadPool(ROUTE_CONCURRENCY, Thread.ofVirtual().factory());
         List<Callable<JourneyPair>> tasks = restaurants.stream()
                 .<Callable<JourneyPair>>map(restaurant -> () ->
-                        journeys.planMetroPair(origins, restaurant, gates, departure, credentials, requestId))
+                        journeys.planMetroPair(origins, restaurant, gates, departure, credentials, requestId, routes))
                 .toList();
         List<Recommendation> recommendations = new ArrayList<>();
         JourneyApiException firstFailure = null;
         var executor = Executors.newFixedThreadPool(RESTAURANT_CONCURRENCY, Thread.ofVirtual().factory());
         try {
-            var searches = executor.invokeAll(tasks, ROUTE_BUDGET_SECONDS, TimeUnit.SECONDS);
+            var searches = executor.invokeAll(tasks, remainingNanos(deadline, ROUTE_BUDGET_SECONDS), TimeUnit.NANOSECONDS);
             for (int index = 0; index < searches.size(); index++) {
                 var search = searches.get(index);
                 PlaceCandidate restaurant = restaurants.get(index);
@@ -226,6 +297,7 @@ public class MeetingRestaurantService {
             throw new JourneyApiException(HttpStatus.GATEWAY_TIMEOUT, "PROVIDER_TIMEOUT", "路线查询中断", true, requestId);
         } finally {
             executor.shutdownNow();
+            routes.shutdownNow();
         }
         if (recommendations.isEmpty() && firstFailure != null) {
             throw firstFailure;

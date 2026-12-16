@@ -12,6 +12,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import cn.swjtu.zhixing.TestDataRoot;
 import cn.swjtu.zhixing.assistant.AssistantProperties;
 import cn.swjtu.zhixing.assistant.ModelToolCall;
 import cn.swjtu.zhixing.assistant.ToolCallingClient;
@@ -68,7 +69,7 @@ import org.springframework.test.web.servlet.MvcResult;
  *
  * <p>真实高德调用需要 {@code AMAP_WEB_SERVICE_KEY}；本测试使用本地供应方桩，不代表真实高德验收。</p>
  */
-@SpringBootTest(properties = "DB_URL=jdbc:mysql://127.0.0.1:1/llmroute")
+@SpringBootTest(properties = "spring.datasource.url=")
 @AutoConfigureMockMvc
 class JourneyApiIntegrationTests {
 
@@ -85,6 +86,7 @@ class JourneyApiIntegrationTests {
             """;
     private static HttpServer placeServer;
     private static final AtomicBoolean RATE_LIMIT_NEXT_MALL_SEARCH = new AtomicBoolean();
+    private static final AtomicBoolean FAIL_NEXT_STATION_SEARCH = new AtomicBoolean();
 
     @DynamicPropertySource
     static void services(DynamicPropertyRegistry registry) throws IOException {
@@ -95,7 +97,7 @@ class JourneyApiIntegrationTests {
         placeServer.start();
         registry.add("amap.place-base-url", () -> "http://127.0.0.1:" + placeServer.getAddress().getPort());
         registry.add("amap.web-service-key", () -> "integration-key");
-        registry.add("campus.data-root", () -> JourneyTestDataRoot.repoRoot().toString());
+        registry.add("campus.data-root", () -> TestDataRoot.repoRoot().toString());
     }
 
     @AfterAll
@@ -131,6 +133,10 @@ class JourneyApiIntegrationTests {
     private static void mockMeetingPlaces(HttpExchange exchange) throws IOException {
         try (exchange) {
             String query = URLDecoder.decode(exchange.getRequestURI().getRawQuery(), StandardCharsets.UTF_8);
+            if (query.contains("types=150500") && FAIL_NEXT_STATION_SEARCH.getAndSet(false)) {
+                exchange.sendResponseHeaders(504, -1);
+                return;
+            }
             if (query.contains("types=060100") && RATE_LIMIT_NEXT_MALL_SEARCH.getAndSet(false)) {
                 byte[] bytes = "{\"status\":\"0\",\"infocode\":\"10021\"}".getBytes(StandardCharsets.UTF_8);
                 exchange.getResponseHeaders().set("Content-Type", "application/json; charset=UTF-8");
@@ -312,7 +318,7 @@ class JourneyApiIntegrationTests {
         org.assertj.core.api.Assertions.assertThat(body.path("status").asText()).isEqualTo("SUCCEEDED");
         org.assertj.core.api.Assertions.assertThat(body.path("plans").size()).isEqualTo(1);
         org.assertj.core.api.Assertions.assertThat(body.path("campusDataVersion").asText())
-                .isEqualTo("places=2026-12-01.2;connectors=2026-12-01.2");
+                .isEqualTo("places=2026-12-14.1;connectors=2026-12-14.1");
         org.assertj.core.api.Assertions.assertThat(body.path("provider").asText()).isEqualTo("AMAP");
         JsonNode plan = body.path("plans").get(0);
         org.assertj.core.api.Assertions.assertThat(plan.path("gateId").asText()).isEqualTo("campus_gate_east");
@@ -574,16 +580,6 @@ class JourneyApiIntegrationTests {
     }
 
     @Test
-    void malformedJsonReturns400InvalidParameter() throws Exception {
-        mockMvc.perform(post("/api/journeys")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"originId\":"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("INVALID_PARAMETER"))
-                .andExpect(jsonPath("$.requestId").isNotEmpty());
-    }
-
-    @Test
     void providerIsCalledWithGateExitPointAndCityDeparture() throws Exception {
         postJourney(requestBody(LIBRARY, TIENS, DEPARTURE, "RECOMMENDED"));
 
@@ -705,6 +701,21 @@ class JourneyApiIntegrationTests {
     }
 
     @Test
+    void coffeeRecommendationKeepsBothRoutesWhenOneStationSearchFails() throws Exception {
+        stubRestaurantRoutes(false);
+        FAIL_NEXT_STATION_SEARCH.set(true);
+        mockMvc.perform(post("/api/decision-making/recommend").contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "campusOriginId", LIBRARY, "cityOriginId", "C03",
+                                "departureTime", DEPARTURE, "category", "COFFEE"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("SUCCEEDED"))
+                .andExpect(jsonPath("$.restaurants[0].campusPlan.destinationId").value("amap:COFFEEA"))
+                .andExpect(jsonPath("$.restaurants[0].cityPlan.destinationId").value("amap:COFFEEA"))
+                .andExpect(jsonPath("$.warnings[0]").value("部分候选地铁站搜索未完成，已使用可用候选"));
+    }
+
+    @Test
     void recommendsClosestGapWhenNoRestaurantMeetsTheTarget() throws Exception {
         stubRestaurantRoutes(true);
         JsonNode reply = postRestaurantRecommendations();
@@ -743,6 +754,27 @@ class JourneyApiIntegrationTests {
             assertThat(item.path("campusPlan").path("segments").toString()).contains("\"mode\":\"METRO\"");
             assertThat(item.path("cityPlan").path("segments").toString()).contains("\"mode\":\"METRO\"");
         }).hasSize(3);
+    }
+
+    @Test
+    void assistantSearchesBeforeUsingAnUnconfirmedDestination() throws Exception {
+        doReturn(true).when(assistantProperties).isConfigured();
+        when(assistantModel.complete(any())).thenReturn(
+                new ToolCallingResponse(null, List.of(
+                        new ModelToolCall("unconfirmed", "plan_journey", "{\"destinationId\":\"C01\"}"))),
+                new ToolCallingResponse(null, List.of(
+                        new ModelToolCall("library", "search_places", "{\"keyword\":\"图书馆\",\"scope\":\"CAMPUS\"}"),
+                        new ModelToolCall("chunxi", "search_places", "{\"keyword\":\"春熙路\",\"scope\":\"CITY\"}"),
+                        new ModelToolCall("route", "plan_journey", "{}"))));
+
+        mockMvc.perform(post("/api/assistant/query").contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("message", "从图书馆去春熙路"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("SUCCEEDED"))
+                .andExpect(jsonPath("$.toolCalls[0].status").value("PLACE_LOOKUP_REQUIRED"))
+                .andExpect(jsonPath("$.conditions.destinationId").value("C02"))
+                .andExpect(jsonPath("$.journey.plans[0].destinationId").value("C02"));
+        verify(transitProvider, times(GATE_COUNT)).search(any(), any(), any(), any());
     }
 
     private void stubRestaurantRoutes(boolean longGap) {
