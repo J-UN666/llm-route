@@ -265,7 +265,7 @@ public class OpenAiToolCallingClient implements ToolCallingClient {
         return false;
     }
 
-    private static RestClient buildRestClient(RestClient.Builder builder, AssistantProperties properties) {
+    static RestClient buildRestClient(RestClient.Builder builder, AssistantProperties properties) {
         HttpClient httpClient = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofMillis(properties.getConnectTimeoutMillis()))
                 .build();

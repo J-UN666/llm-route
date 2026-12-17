@@ -83,6 +83,7 @@
                     <include>vendor/**</include>
                     <include>js/map.js</include>
                     <include>js/route-map.js</include>
+                    <include>js/voice.js</include>
                     <include>js/planner.js</include>
                     <include>data/campus.js</include>
                     <include>data/chengdu-basemap.json</include>

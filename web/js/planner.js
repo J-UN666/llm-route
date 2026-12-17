@@ -83,6 +83,7 @@
   }
 
   function setDrawerCollapsed(collapsed) {
+    if (collapsed) cancelVoice();
     document.body.classList.toggle('drawer-collapsed', collapsed);
     byId('inspector-panel').inert = collapsed;
     const btn = byId('drawer-toggle');
@@ -159,11 +160,12 @@
 
   async function request(path, {method = 'GET', body, personal = false, headers = {}, signal} = {}) {
     const requestHeaders = {...(personal ? personalHeaders() : {}), ...headers};
-    if (body !== undefined) requestHeaders['Content-Type'] = 'application/json';
+    const multipart = body instanceof FormData;
+    if (!multipart && body !== undefined) requestHeaders['Content-Type'] = 'application/json';
     let response;
     try {
       response = await fetch(path, {method, headers: requestHeaders, signal, cache: 'no-store',
-        redirect: 'error', body: body === undefined ? undefined : JSON.stringify(body)});
+        redirect: 'error', body: multipart ? body : JSON.stringify(body)});
     } catch (error) {
       if (error.name === 'AbortError') throw error;
       throw new ApiError('无法连接交大智行服务，请重试', {retryable: true});
@@ -266,6 +268,7 @@
   }
 
   byId('open-settings').addEventListener('click', async () => {
+    cancelVoice();
     settings.showModal();
     if (serviceInfo?.expiresAt && Date.parse(serviceInfo.expiresAt) <= Date.now()) expireService();
     if (defaultAvailability === null && !availabilityUnreachable) await refreshAvailability();
@@ -991,6 +994,7 @@
     chatBusy = busy;
     byId('new-chat').disabled = busy;
     byId('chat-send').disabled = busy;
+    byId('chat-voice').disabled = busy;
     byId('chat-retry').hidden = busy || !pending;
     messages.querySelectorAll('button').forEach(button => { button.disabled = busy; });
     clarifications.querySelectorAll('button:not([data-unavailable])').forEach(button => { button.disabled = busy; });
@@ -1133,8 +1137,16 @@
     }
   }
 
+  const cancelVoice = setupVoiceInput({
+    request, chatControls,
+    unavailable: () => personalMode ? !serviceInfo?.modelVerified
+      : defaultAvailability?.demo || defaultAvailability?.modelConfigured === false
+  });
+
   byId('chat-form').addEventListener('submit', event => {
     event.preventDefault();
+    if (chatBusy) return;
+    byId('voice-status').textContent = '';
     const message = byId('message').value.trim();
     if (message) void turn({message}, message);
   });
@@ -1153,6 +1165,7 @@
       renderChoices([]);
       showJourney('chat', null);
       status('', false, 'chat');
+      byId('voice-status').textContent = '';
       byId('message').value = '';
       byId('message').focus();
     } catch (error) {
@@ -1163,6 +1176,7 @@
   });
 
   function switchView(next) {
+    if (next !== 'chat') cancelVoice();
     if (document.body.classList.contains('drawer-collapsed')) setDrawerCollapsed(false);
     mode = next;
     document.querySelectorAll('[data-mode]').forEach(button => {

@@ -6,12 +6,13 @@
   <title>交大智行 · 犀浦校区到成都一体化出行</title>
   <link rel="icon" type="image/svg+xml" href="assets/brand-emblem.svg">
   <link rel="stylesheet" href="vendor/maplibre-gl/maplibre-gl.css">
-  <link rel="stylesheet" href="css/planner.css?v=3">
+  <link rel="stylesheet" href="css/planner.css?v=4">
   <script defer src="vendor/maplibre-gl/maplibre-gl.js"></script>
   <script defer src="data/campus.js"></script>
   <script defer src="js/map.js?v=final-2"></script>
   <script defer src="js/route-map.js?v=city-basemap-2"></script>
-  <script defer src="js/planner.js?v=3"></script>
+  <script defer src="js/voice.js?v=1"></script>
+  <script defer src="js/planner.js?v=4"></script>
 </head>
 <body>
   <!-- Full-bleed Retina Apple-style interactive map canvas -->
@@ -182,7 +183,13 @@
               <label class="visually-hidden" for="message">出行需求</label>
               <textarea id="message" rows="3" maxlength="500"
                         placeholder="如：从天佑斋去成都博物馆，少走路" required></textarea>
-              <button id="chat-send" class="button liquid-btn primary full" type="submit">发送</button>
+              <div class="voice-actions">
+                <button id="chat-voice" class="button liquid-btn secondary" type="button"
+                        aria-describedby="voice-status">语音输入</button>
+                <button id="voice-cancel" class="button text-button" type="button" hidden>取消</button>
+                <button id="chat-send" class="button liquid-btn primary" type="submit">发送</button>
+              </div>
+              <div id="voice-status" role="status" aria-live="polite"></div>
             </form>
             <button id="chat-retry" class="button liquid-btn secondary full" type="button" hidden>重试上次请求</button>
           </section>

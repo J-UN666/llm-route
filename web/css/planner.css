@@ -1714,3 +1714,13 @@ dialog::backdrop {
     scroll-behavior: auto !important;
   }
 }
+
+.voice-actions {
+  display: flex;
+  gap: 8px;
+}
+.voice-actions .button { min-height: 44px; }
+#chat-send { flex: 1; }
+#chat-voice[aria-pressed="true"] { background: #bc2938; color: white; }
+#voice-status { font-size: 14px; line-height: 1.5; }
+#voice-status:empty { display: none; }

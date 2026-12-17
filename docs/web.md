@@ -22,4 +22,6 @@
 
 打开[服务状态](http://127.0.0.1:8080/api/service-availability)检查模式。演示模式显示 `demo=true`。真实服务的 `routingConfigured` 和 `modelConfigured` 仅代表已配置，实际可用性需发起查询。个人配置入口需要[受信 HTTPS](release.md#在应用内输入个人-key)。
 
+语音输入需使用真实服务，通过 HTTPS 或本机 localhost、127.0.0.1 访问并允许麦克风权限。
+
 结束时在后端终端按 Ctrl+C。如果 8080 已被同项目的小程序后端占用，可直接使用它。修改网页文件后重新启动后端并刷新页面。

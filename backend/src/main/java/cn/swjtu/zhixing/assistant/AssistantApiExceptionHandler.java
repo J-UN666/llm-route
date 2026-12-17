@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
  *
  * <p>所有错误体都带 requestId 与 retryable：400/422 不重试，502/504 与内部错误可重试。</p>
  */
-@RestControllerAdvice(assignableTypes = {ToolCheckController.class, AssistantController.class})
+@RestControllerAdvice(assignableTypes = {ToolCheckController.class, AssistantController.class, SpeechController.class})
 public class AssistantApiExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(AssistantApiExceptionHandler.class);

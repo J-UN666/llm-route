@@ -120,10 +120,17 @@
       <text v-else class="muted">当前条件下没有可用方案。</text>
     </view>
 
+    <view v-if="hint" class="voice-hint">
+      <text aria-live="polite">{{ hint }}</text>
+      <button v-if="voiceActive" class="plain-button" @tap="cancelVoice">取消</button>
+    </view>
     <view class="composer">
-      <textarea aria-label="输入问路或双人会合需求" v-model="draft" auto-height :maxlength="500" :disabled="closed"
+      <textarea aria-label="输入问路或双人会合需求" v-model="draft" auto-height :maxlength="500" :disabled="closed || voiceActive"
         placeholder="输入问路或双人会合需求" />
-      <button class="send" :disabled="!draft.trim() || loading || restoring || closed" @tap="sendMessage(draft)">
+      <button class="glass-btn voice" :class="{ recording: phase === 'recording' }"
+        :disabled="loading || restoring || closed || phase === 'starting' || phase === 'recognizing'"
+        @tap="toggleVoice">{{ phase === 'recording' ? (draft.trim() ? '停止并追加' : '停止并发送') : '语音输入' }}</button>
+      <button class="send" :disabled="voiceActive || !draft.trim() || loading || restoring || closed" @tap="sendMessage(draft)">
         发送
       </button>
     </view>
@@ -134,7 +141,8 @@
 
 <script setup lang="ts">
 import { computed, nextTick, ref } from 'vue';
-import { onShow, onUnload } from '@dcloudio/uni-app';
+import { onHide, onShow, onUnload } from '@dcloudio/uni-app';
+import { useVoiceInput } from '@/services/voice';
 import JourneyCard from '@/components/JourneyCard.vue';
 import JourneyDetail from '@/components/JourneyDetail.vue';
 import JourneyMap from '@/components/JourneyMap.vue';
@@ -196,6 +204,16 @@ const showJourney = computed(() => {
 const selectedPlan = computed(() => resolveSelectedPlan(visibleJourney.value?.plans ?? [], selectedPlanId.value));
 
 const requests = new LatestRequestTracker();
+const { phase, hint, toggle: toggleVoice, cancel: cancelVoice } = useVoiceInput((text) => {
+  const previous = draft.value.trim();
+  const combined = previous ? previous + ' ' + text : text;
+  if (combined.length > 500) return '超过 500 字，请缩短后重试';
+  draft.value = combined;
+  if (previous) return '已追加语音文字，请确认后发送';
+  sendMessage(combined);
+  return '';
+});
+const voiceActive = computed(() => phase.value !== 'idle');
 
 function save(): void {
   uni.setStorageSync(STORAGE_KEY, { session: session.value, pending: pending.value } satisfies StoredSession);
@@ -277,6 +295,7 @@ function requestId(): string {
 }
 
 function sample(text = '从图书馆去天府广场，少走路'): void {
+  cancelVoice();
   draft.value = text;
 }
 
@@ -290,6 +309,8 @@ function choiceLabel(field: Clarification['field']): string {
 }
 
 function sendMessage(text: string): void {
+  if (voiceActive.value) return;
+  hint.value = '';
   const message = text.trim();
   if (!message || loading.value || restoring.value || closed.value) return;
   draft.value = '';
@@ -302,6 +323,7 @@ function confirmCandidate(item: Clarification, candidate: AssistantCandidate): v
 }
 
 function submit(input: AssistantInput, displayText: string): void {
+  cancelVoice();
   pending.value = {
     clientRequestId: requestId(), stateVersion: session.value?.stateVersion ?? 0, input, displayText
   };
@@ -390,6 +412,8 @@ function resetConversation(): void {
 }
 
 function newConversation(): void {
+  cancelVoice();
+  hint.value = '';
   const previous = session.value;
   resetConversation();
   draft.value = '';
@@ -397,6 +421,7 @@ function newConversation(): void {
 }
 
 function retry(): void {
+  cancelVoice();
   if (pending.value) {
     void sendPending();
   } else {
@@ -405,6 +430,7 @@ function retry(): void {
 }
 
 async function openHistory(journeyId: string): Promise<void> {
+  cancelVoice();
   const owner = session.value;
   if (!owner || loading.value || restoring.value) return;
   const token = requests.begin();
@@ -439,7 +465,8 @@ onShow(() => {
   syncNavBar();
   void restore();
 });
-onUnload(() => requests.invalidate());
+onHide(cancelVoice);
+onUnload(() => { cancelVoice(); requests.invalidate(); });
 </script>
 
 <style scoped>
@@ -736,7 +763,18 @@ onUnload(() => requests.invalidate());
   align-items: flex-end;
 }
 
+.voice-hint {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 20rpx;
+  font-size: 26rpx;
+}
+.voice-hint button, .composer .voice { flex-shrink: 0; }
+.composer .voice { padding: 14rpx 20rpx; }
+.chat .composer .voice.recording { background: #bc2938; color: white; }
 .composer textarea {
+  min-width: 0;
   flex: 1;
   min-height: 58rpx;
   padding: 8rpx 10rpx;
