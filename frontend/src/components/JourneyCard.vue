@@ -4,7 +4,7 @@
     aria-role="button"
     :aria-pressed="selected"
     :aria-label="cardLabel"
-    :class="{ 'journey-card-selected': selected, 'theme-dark': dark }"
+    :class="{ accessible: colorAccess,  'journey-card-selected': selected, 'theme-dark': dark }"
     :data-plan-id="plan.planId"
     hover-class="journey-card-hover"
     :hover-stay-time="60"
@@ -58,6 +58,7 @@
 </template>
 
 <script setup lang="ts">
+import { colorAccess } from '@/services/color-access';
 /** 行程摘要卡片；点击后由页面统一更新选中方案。 */
 
 import { computed } from 'vue';
@@ -332,4 +333,5 @@ function onSelect(): void {
 .journey-card.theme-dark .jc-tap-hint-text {
   color: #409cff;
 }
+.accessible .jc-badge { background: #005A91 !important; color: #fff !important; font-weight: 700; text-decoration: underline; }
 </style>

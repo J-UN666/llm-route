@@ -1,5 +1,5 @@
 <template>
-  <view class="page" :class="{ 'theme-dark': isDark }">
+  <view class="page" :class="{ accessible: colorAccess,  'theme-dark': isDark }">
     <!-- 顶部 Apple 极简标题区（留出右侧微信胶囊安全区） -->
     <view class="apple-hero" :style="{ paddingTop: (statusBarHeight + 8) + 'px' }">
       <view class="hero-top-row">
@@ -288,6 +288,7 @@
 </template>
 
 <script setup lang="ts">
+import { colorAccess } from '@/services/color-access';
 /** 查询表单、异步状态和当前选中方案。条件变化时作废旧请求，避免旧响应覆盖新结果。 */
 
 import { gatesFor, queryPlan } from '@/services/planning';
@@ -1572,4 +1573,5 @@ onBeforeUnmount(() => {
 .meeting-link {padding:24rpx; margin:20rpx 0; border-radius:24rpx; background:rgba(42,126,235,.12); font-size:28rpx; text-align:center}
 .pref-row .pref {min-width:0; padding-inline:4rpx}
 .pref-row .pref-label {font-size:25rpx}
+.accessible .pref-active, .accessible .btn-primary { background: #005A91 !important; color: #fff !important; font-weight: 700; text-decoration: underline; }
 </style>

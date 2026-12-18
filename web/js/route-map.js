@@ -116,7 +116,14 @@
   }
 
   function extractPlanData(plan, section, targetSystem, theme) {
-    const P = APPLE_COLORS[theme] || APPLE_COLORS.light;
+    const accessible = document.documentElement.hasAttribute('data-color-access');
+    const dark = theme === 'dark';
+    const ride = dark ? '#FFBD70' : '#963F00';
+    const P = accessible ? {
+      CAMPUS_WALK: dark ? '#79CEFF' : '#005A91',
+      WALK: dark ? '#D7B5FF' : '#623A91',
+      BUS: ride, METRO: ride, SUBWAY: ride, RAILWAY: ride, TAXI: ride
+    } : APPLE_COLORS[theme] || APPLE_COLORS.light;
     const traces = [];
     const markers = [];
     let missingGeometry = 0;
@@ -127,6 +134,13 @@
       : ordered.filter(step => (step.mode === 'CAMPUS_WALK') === (section === 'campus'));
 
     const addMarker = (role, label, point, system, color) => {
+      if (accessible) {
+        const prefix = role.startsWith('on-') ? '上车' : role.startsWith('off-') ? '下车'
+          : {origin: '起点', destination: '终点', gate: '校门'}[role];
+        if (prefix && prefix !== label) label = prefix + ' · ' + label;
+        if (role === 'destination') color = ride;
+        if (role === 'gate') color = P.WALK;
+      }
       const coord = point && coordinates(point.longitude, point.latitude, point.coordinateSystem || system, targetSystem);
       if (!coord) return;
       const existing = markers.find(m => m.label === label &&
@@ -1093,6 +1107,10 @@
         this.driver.setTheme(next);
         if (this.plan) this.driver.renderPlan(this.plan, this.section);
       }
+    }
+
+    refreshColors() {
+      if (this.driver && this.plan) this.driver.renderPlan(this.plan, this.section);
     }
 
     setPlan(plan, section = 'campus') {

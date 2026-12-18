@@ -62,10 +62,10 @@
           :data-mode="segment.mode"
         >
           <view class="jd-seg-head">
-            <view class="jd-seq" :style="{ backgroundColor: segment.color }">
+            <view class="jd-seq" :style="{ backgroundColor: colorAccess ? routeColor(segment.category) : segment.color }">
               <text class="jd-seq-text">{{ segment.sequence }}</text>
             </view>
-            <text class="jd-mode" :style="{ color: segment.color }">{{ segment.modeLabel }}</text>
+            <text class="jd-mode" :style="{ color: colorAccess ? routeColor(segment.category, dark) : segment.color }">{{ segment.modeLabel }}</text>
             <text v-if="segment.categoryLabel !== segment.modeLabel" class="jd-category">{{ segment.categoryLabel }}</text>
             <text class="jd-seg-duration">{{ segment.durationText }}</text>
           </view>
@@ -99,6 +99,7 @@
 </template>
 
 <script setup lang="ts">
+import { colorAccess, routeColor } from '@/services/color-access';
 /** 所选行程的分段说明和汇总信息。 */
 
 import { computed } from 'vue';

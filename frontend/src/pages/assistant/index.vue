@@ -1,5 +1,5 @@
 <template>
-  <view class="chat" :class="{ 'theme-dark': isDark }">
+  <view class="chat" :class="{ accessible: colorAccess,  'theme-dark': isDark }">
     <view class="toolbar">
       <navigator open-type="navigateBack" class="glass-btn toolbar-pill" hover-class="glass-btn-pressed">
         ‹ 直接选择
@@ -140,6 +140,7 @@
 </template>
 
 <script setup lang="ts">
+import { colorAccess } from '@/services/color-access';
 import { computed, nextTick, ref } from 'vue';
 import { onHide, onShow, onUnload } from '@dcloudio/uni-app';
 import { useVoiceInput } from '@/services/voice';
@@ -876,4 +877,5 @@ onUnload(() => { cancelVoice(); requests.invalidate(); });
 .chat.theme-dark .route-warn {
   color: #ffd60a;
 }
+.accessible .send { background: #005A91 !important; color: #fff !important; font-weight: 700; text-decoration: underline; }
 </style>

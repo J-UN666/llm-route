@@ -1,5 +1,5 @@
 <template>
-  <view class="settings" :class="{ 'theme-dark': isDark }">
+  <view class="settings" :class="{ accessible: colorAccess,  'theme-dark': isDark }">
     <view class="settings-hero">
       <image class="settings-emblem" src="/static/brand-emblem.png" mode="aspectFit" />
       <view class="settings-hero-copy">
@@ -16,6 +16,14 @@
         <button class="mode-btn" :class="{ active: isDark }" @tap="chooseTheme('dark')">深色模式</button>
       </view>
       <text class="hint">立即同步至首页、助手与方案地图，自动记住你的偏好。</text>
+    </view>
+
+    <view class="panel">
+      <view class="row">
+        <text class="heading">无障碍 · 色盲模式</text>
+        <switch aria-label="色盲模式" color="#005A91" :checked="colorAccess" @change="toggleColorAccess" />
+      </view>
+      <text class="hint">{{ colorAccess ? '已开启' : '已关闭' }} · 步行用虚线，乘车用实线，选中项加下划线。</text>
     </view>
 
     <view class="panel">
@@ -86,6 +94,7 @@
 </template>
 
 <script setup lang="ts">
+import { colorAccess, toggleColorAccess } from '@/services/color-access';
 import { computed, ref } from 'vue';
 import { onHide, onShow, onUnload } from '@dcloudio/uni-app';
 import {
@@ -483,4 +492,5 @@ onUnload(clearInputs);
   border-color: rgba(255, 255, 255, 0.18);
   box-shadow: inset 0 1.5rpx 0 rgba(255, 255, 255, 0.24), 0 6rpx 16rpx rgba(0, 0, 0, 0.34);
 }
+.accessible .mode-btn.active, .accessible .btn-verify { background: #005A91 !important; color: #fff !important; font-weight: 700; text-decoration: underline; }
 </style>

@@ -1,7 +1,7 @@
 <template>
   <view
     class="journey-map"
-    :class="{ 'journey-map-empty': !model.hasPlan, 'theme-dark': dark }"
+    :class="{ accessible: colorAccess,  'journey-map-empty': !model.hasPlan, 'theme-dark': dark }"
     :data-plan-id="model.planId || ''"
     :data-canvas-state="model.state"
     :data-dpr="dpr"
@@ -117,6 +117,7 @@
 </template>
 
 <script setup lang="ts">
+import { colorAccess, routeColor } from '@/services/color-access';
 /** 绘制当前行程。WGS84 段转换为 GCJ-02 后统一投影；缺失轨迹仅展示已有部分。 */
 
 import { computed, getCurrentInstance, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
@@ -152,7 +153,19 @@ const sections: Array<{ id: JourneyMapSection; label: string }> = [
 ];
 const section = ref<JourneyMapSection>('campus');
 const hasCampusSegment = computed(() => props.plan?.segments.some(segment => segment.mode === 'CAMPUS_WALK') ?? false);
-const model = computed(() => buildJourneyMapModel(props.plan, section.value));
+const model = computed(() => {
+  const result = buildJourneyMapModel(props.plan, section.value);
+  if (!colorAccess.value) return result;
+  for (const segment of result.segments) {
+    segment.color = routeColor(segment.category, props.dark);
+    segment.dashed = segment.category === 'campus' || segment.category === 'city-walk';
+  }
+  for (const marker of result.markers) {
+    marker.color = routeColor(marker.role === 'origin' ? 'campus' :
+      marker.role === 'destination' ? 'ride' : 'city-walk', props.dark);
+  }
+  return result;
+});
 let nativeAvailable = false;
 let devtools = false;
 let hasDevtoolsAppId = false;
@@ -183,7 +196,8 @@ let liveScale: number | null = null;
 let liveRotate = 0;
 
 const polylines = computed(() => model.value.segments.filter((segment) => segment.hasGeometry).map((segment) => ({
-  points: segment.points, color: segment.color, width: segment.lineWidth, dottedLine: segment.dashed
+  points: segment.points, color: segment.color, width: segment.lineWidth, dottedLine: segment.dashed,
+  ...(colorAccess.value ? { borderWidth: 2, borderColor: props.dark ? '#11141C' : '#FFFFFF' } : {})
 })));
 
 const fitPoints = computed<LonLat[]>(() => {
@@ -552,12 +566,12 @@ const queriedAtText = computed(() =>
 
 const legendItems = computed(() => Array.from(new Map(model.value.segments.map((segment) => {
   const style = segmentStyle(segment.mode);
-  return [style.categoryLabel, style];
+  return [style.categoryLabel, { ...style, color: segment.color, dashed: segment.dashed }];
 })).values()));
 
 function legendLineStyle(item: { color: string; dashed: boolean }): Record<string, string> {
   return {
-    borderTop: `4rpx ${item.dashed ? 'dashed' : 'solid'} ${item.color}`
+    borderTop: `${colorAccess.value ? 7 : 4}rpx ${item.dashed ? 'dashed' : 'solid'} ${item.color}`
   };
 }
 
@@ -1042,4 +1056,5 @@ onBeforeUnmount(() => {
 .journey-map.theme-dark .jm-meta-warn {
   color: #ffd60a;
 }
+.accessible .jm-sections .jm-active { background: #005A91 !important; color: #fff !important; font-weight: 700; text-decoration: underline; }
 </style>

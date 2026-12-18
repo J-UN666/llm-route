@@ -6,13 +6,13 @@
   <title>交大智行 · 犀浦校区到成都一体化出行</title>
   <link rel="icon" type="image/svg+xml" href="assets/brand-emblem.svg">
   <link rel="stylesheet" href="vendor/maplibre-gl/maplibre-gl.css">
-  <link rel="stylesheet" href="css/planner.css?v=4">
+  <link rel="stylesheet" href="css/planner.css?v=5">
   <script defer src="vendor/maplibre-gl/maplibre-gl.js"></script>
   <script defer src="data/campus.js"></script>
   <script defer src="js/map.js?v=final-2"></script>
-  <script defer src="js/route-map.js?v=city-basemap-2"></script>
+  <script defer src="js/route-map.js?v=city-basemap-3"></script>
   <script defer src="js/voice.js?v=1"></script>
-  <script defer src="js/planner.js?v=4"></script>
+  <script defer src="js/planner.js?v=5"></script>
 </head>
 <body>
   <!-- Full-bleed Retina Apple-style interactive map canvas -->
@@ -335,6 +335,13 @@
       </form>
     </header>
     <div class="dialog-body">
+      <section class="key-form" aria-label="无障碍">
+        <label class="access-toggle">
+          <strong>无障碍 · 色盲模式</strong>
+          <input type="checkbox" id="color-access" aria-describedby="access-help">
+        </label>
+        <p id="access-help">步行用虚线，乘车用实线。地图标注起终点，选中方案加下划线。</p>
+      </section>
       <!-- 高清底图引擎设置（高德 JS API 2.0 / 免 Key 开源矢量） -->
       <section class="key-form map-settings-card" aria-label="高清地图底图设置">
         <div class="map-settings-head">

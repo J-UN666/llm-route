@@ -38,6 +38,19 @@
   } catch {}
   applyTheme(initialTheme, false);
 
+  const accessKey = 'zhixing.web.color-access.v1';
+  const accessToggle = byId('color-access');
+  try { accessToggle.checked = localStorage.getItem(accessKey) === '1'; } catch {}
+  const root = document.documentElement;
+  root.toggleAttribute('data-color-access', accessToggle.checked);
+  accessToggle.addEventListener('change', () => {
+    root.toggleAttribute('data-color-access', accessToggle.checked);
+    routeMap.refreshColors();
+    try { localStorage.setItem(accessKey, accessToggle.checked ? '1' : '0'); } catch {
+      byId('access-help').textContent = '本次已生效，浏览器无法保存偏好。步行用虚线，乘车用实线。';
+    }
+  });
+
   const routeMap = new window.RouteMap(byId('route-map'), byId('map-status'));
   if (typeof routeMap.setTheme === 'function') routeMap.setTheme(initialTheme);
 
