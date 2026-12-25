@@ -1724,3 +1724,36 @@ dialog::backdrop {
 #chat-voice[aria-pressed="true"] { background: #bc2938; color: white; }
 #voice-status { font-size: 14px; line-height: 1.5; }
 #voice-status:empty { display: none; }
+
+.access-toggle { display: flex; align-items: center; justify-content: space-between; cursor: pointer; }
+#color-access { width: 24px; height: 24px; accent-color: #005a91; cursor: pointer; }
+#access-help { margin: 0; color: var(--ink-secondary); font-size: 14px; }
+:root[data-color-access] {
+  --accent: #005a91;
+  --accent-strong: #004875;
+  --emerald: #005a91;
+  --emerald-ink: #005a91;
+  --coral: #963f00;
+  --error: #963f00;
+  --muted: #414e60;
+  --muted-soft: #414e60;
+}
+:root[data-color-access][data-theme="dark"] {
+  --accent: #79ceff;
+  --accent-strong: #aee1ff;
+  --emerald: #79ceff;
+  --emerald-ink: #79ceff;
+  --coral: #ffbd70;
+  --error: #ffbd70;
+  --muted: #d1dbe6;
+  --muted-soft: #d1dbe6;
+}
+[data-color-access] .primary { background: #005a91 !important; color: white !important; }
+[data-color-access] .plan-card[aria-pressed="true"],
+[data-color-access] .segmented label:has(input:checked),
+[data-color-access] button[aria-pressed="true"] {
+  outline: 2px solid var(--accent-strong);
+  outline-offset: -2px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

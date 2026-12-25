@@ -1,5 +1,5 @@
 <template>
-  <view class="meeting" :class="{dark:isDark}">
+  <view class="meeting" :class="{ accessible: colorAccess, dark:isDark}">
     <view class="panel">
       <view class="tabs">
         <button :class="{chosen:!compare}" :aria-pressed="!compare" @tap="compare=false">推荐地点</button>
@@ -25,7 +25,7 @@
     </view>
     <button v-for="(option,i) in options" :key="option.restaurant.id" class="option"
       :class="{active:i===index}" :aria-pressed="i===index" @tap="choose(i)">
-      <view>{{ option.restaurant.name }}</view>
+      <view>{{ colorAccess && i === index ? '✓ ' : '' }}{{ option.restaurant.name }}</view>
       <view>校园 {{ duration(option.campusPlan) }} · 城市 {{ duration(option.cityPlan) }}</view>
       <view v-if="option.durationDifferenceSeconds != null">相差 {{ gap(option.durationDifferenceSeconds) }}</view>
       <view v-if="arrival(option)">预计到齐 {{ arrival(option) }}</view>
@@ -43,6 +43,7 @@
   </view>
 </template>
 <script setup lang="ts">
+import { colorAccess } from '@/services/color-access';
 import {ref, computed, watch} from 'vue';
 import {onShow} from '@dcloudio/uni-app';
 import PlacePicker from '@/components/PlacePicker.vue';
@@ -152,4 +153,5 @@ button::after{border:none}
 .dark .tabs button,.dark picker{background:#354158}
 .meeting button.chosen,.dark .tabs button.chosen{background:#115cc4;color:white}
 button[disabled]{opacity:.6}
+.accessible .chosen { background: #005A91 !important; color: #fff !important; font-weight: 700; text-decoration: underline; }
 </style>
